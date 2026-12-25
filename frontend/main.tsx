@@ -1,3 +1,6 @@
+import { Rules } from "./Registrations";
+import { Attach, Files, Preview } from "./Library";
+import "./suite.css";
 import "@fontsource-variable/inter/index.css";
 import "@fontsource-variable/space-grotesk/index.css";
 import { Home, Brand, Desk } from "./Portal";
@@ -123,11 +126,15 @@ function App() {
     if (busy) return;
     const form = new FormData(e.currentTarget);
     const values: Record<string, unknown> = Object.fromEntries(form);
-    for (const key of ["start", "freeze", "finish"])
+    for (const key of ["start", "freeze", "finish", "until_at"])
       if (form.has(key))
         values[key] = values[key]
           ? new Date(String(values[key])).getTime() / 1000
           : null;
+    if (modal === "新建题目" || modal === "编辑题目") {
+      values.files = form.getAll("assets");
+      values.filenames = form.getAll("filenames");
+    }
     lock(true);
     try {
       if (accounts[modal]) {
@@ -185,7 +192,8 @@ function App() {
     modal === "提示" ||
     (modal === "题目" &&
       (!g ||
-        !g.me ||
+        !g.approved ||
+        g.judge ||
         g.done.includes(Number(target)) ||
         !["比赛中", "封榜中", "复现中"].includes(g.phase)));
   return (
@@ -235,6 +243,9 @@ function App() {
           g?.id === page ? (
             <Arena
               key={page + ":" + s.user + ":" + g.judge}
+              user={s.user}
+              bank={!!s.rights[3]}
+              refresh={refresh}
               g={g}
               open={open}
               back={() => go(-2)}
@@ -297,6 +308,9 @@ function App() {
                   defaultValue={modal === "编辑赛事" ? g?.description : ""}
                   placeholder="赛事简介与参赛规则（选填）"
                 />
+                {(modal === "创建赛事" || g?.phase === "草稿") && (
+                  <Rules g={modal === "编辑赛事" ? g : undefined} />
+                )}
                 {(modal === "创建赛事" ||
                   ["草稿", "报名中"].includes(g?.phase || "")) && (
                   <Schedule g={modal === "编辑赛事" ? g : undefined} />
@@ -347,6 +361,10 @@ function App() {
                   placeholder="示例或材料（选填）"
                   defaultValue={target ? task?.[4] : ""}
                 />
+                <Attach
+                  initial={target ? g?.materials[Number(target)] : []}
+                  event={g?.id}
+                />
                 <input
                   name="answer"
                   required={!target}
@@ -376,9 +394,8 @@ function App() {
               </>
             ) : modal === "题目" && task ? (
               <>
-                <div style={{ whiteSpace: "pre-wrap" }}>
-                  {task[3] || "开赛后解锁题目"}
-                </div>
+                <Preview text={task[3] || "开赛后解锁题目"} />
+                <Files event={g?.id} files={g?.materials[task[5]]} />
                 {task[4] && <pre>{task[4]}</pre>}
                 {!readonly && (
                   <input name="value" required placeholder="输入答案" />
@@ -390,11 +407,7 @@ function App() {
                   <input
                     name="value"
                     required
-                    placeholder={
-                      modal === "创建队伍"
-                        ? "队名（个人也可独立建队）"
-                        : "本场队伍码"
-                    }
+                    placeholder={modal === "创建队伍" ? "队名" : "本场队伍码"}
                   />
                   <button
                     type="button"

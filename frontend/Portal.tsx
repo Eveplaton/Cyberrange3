@@ -1,3 +1,5 @@
+import { Library } from "./Library";
+import { BookOpen } from "lucide-react";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -74,7 +76,8 @@ export function Listing({
           <Cover id={x.id} />
           <div className="info">
             <span>
-              <b data-phase={x.phase}>{x.phase}</b>团队赛{" "}
+              <b data-phase={x.phase}>{x.phase}</b>
+              {x.mode === "solo" ? "个人赛" : "团队赛"}{" "}
               {x.judge ? " · 可管理" : ""}
               <ArrowUpRight size={19} />
             </span>
@@ -85,7 +88,8 @@ export function Listing({
             </span>
             <span>
               <UsersRound size={15} />
-              {x.count} 支队伍{x.team ? " · " + x.team : ""}
+              {x.count} {x.mode === "solo" ? "人" : "支队伍"}
+              {x.team ? " · " + x.team : ""}
             </span>
           </div>
         </button>
@@ -108,7 +112,7 @@ export function Home({ s, list, go, open }: Props) {
       events.filter((x) => ["比赛中", "封榜中"].includes(x.phase)).length,
       Activity,
     ],
-    ["参赛队次", events.reduce((n, x) => n + x.count, 0), UsersRound],
+    ["参赛单位", events.reduce((n, x) => n + x.count, 0), UsersRound],
   ] as const;
   return (
     <>
@@ -133,14 +137,12 @@ export function Home({ s, list, go, open }: Props) {
             ) : (
               <button
                 onClick={() =>
-                  document
-                    .getElementById("calendar")
-                    ?.scrollIntoView({
-                      behavior: matchMedia("(prefers-reduced-motion: reduce)")
-                        .matches
-                        ? "instant"
-                        : "smooth",
-                    })
+                  document.getElementById("calendar")?.scrollIntoView({
+                    behavior: matchMedia("(prefers-reduced-motion: reduce)")
+                      .matches
+                      ? "instant"
+                      : "smooth",
+                  })
                 }
               >
                 浏览赛事 <ArrowUpRight size={17} />
@@ -187,6 +189,7 @@ export function Desk({ s, list, go, open }: Props) {
           [
             ["工作概览", LayoutDashboard],
             ["赛事管理", Flag],
+            ...(s.rights[3] ? [["公共题库", BookOpen] as const] : []),
             ...(s.rights[0] || s.rights[1]
               ? [["账号与权限", Shield] as const]
               : []),
@@ -211,7 +214,9 @@ export function Desk({ s, list, go, open }: Props) {
             </button>
           )}
         </div>
-        {page === "账号与权限" ? (
+        {page === "公共题库" && s.rights[3] ? (
+          <Library />
+        ) : page === "账号与权限" ? (
           <Users s={s} open={open} />
         ) : (
           <>
@@ -220,7 +225,7 @@ export function Desk({ s, list, go, open }: Props) {
                 {[
                   ["负责赛事", managed.length],
                   ["待发布", managed.filter((x) => x.phase === "草稿").length],
-                  ["参赛队次", managed.reduce((n, x) => n + x.count, 0)],
+                  ["参赛单位", managed.reduce((n, x) => n + x.count, 0)],
                 ].map(([t, n]) => (
                   <div key={t}>
                     <div>

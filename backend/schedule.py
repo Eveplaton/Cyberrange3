@@ -46,6 +46,8 @@ def sync(c):
         )
         if phase == next_phase:
             continue
+        if next_phase == "已结束":
+            c.execute("update rules set ended=? where event=?", (end, eid))
         cutoff = None
         if next_phase == "封榜中":
             cutoff = c.execute(

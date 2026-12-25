@@ -8,11 +8,11 @@ export const phases: Record<string, string> = {
   复现中: "开放赛后复现",
 };
 export const effects: Record<string, string> = {
-  报名中: "大厅将公开赛事，选手可以创建或加入队伍。开赛前题目保密。",
-  比赛中: "题目将向参赛队伍开放，题面和分值随即锁定。",
+  报名中: "大厅将公开赛事，选手可以按赛制报名。开赛前题目保密。",
+  比赛中: "题目将向通过审核的参赛者开放，题面和分值随即锁定。",
   封榜中: "继续接收答案，公开排名冻结，停止新队报名。",
   已结束: "立即停止计分并公布最终排名，后续练习不会改变成绩。",
-  复现中: "已参赛队伍可以练习未完成的题目。成绩保持不变。",
+  复现中: "参赛者可以练习未完成的题目。成绩保持不变。",
 };
 export function date(t: number | null) {
   return t
@@ -116,7 +116,7 @@ export function Controls({ g, open }: { g: Game; open: Open }) {
 }
 export function exportRanks(g: Game) {
   const csv = [
-    "排名,队伍,分数",
+    g.rule.mode === "solo" ? "排名,选手,分数" : "排名,队伍,分数",
     ...g.ranks.map(([team, n], i) =>
       [i + 1, team.startsWith("-") ? "'" + team : team, n].join(","),
     ),

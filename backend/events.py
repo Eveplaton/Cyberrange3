@@ -1,8 +1,9 @@
 import re, secrets
 from fastapi import APIRouter, Request, HTTPException
 from .database import db, identity, require, check
-from .questions import questions, manage
+from .questions import questions
 
+from .registration import active, entries, available, rules, configure_rules, register
 from .schedule import configure, timing, sync
 
 router = APIRouter()
@@ -61,15 +62,16 @@ def events(r: Request):
                 description=d,
                 phase=p,
                 count=n,
+                mode=mode,
                 team=team,
                 start=start,
                 finish=end,
                 judge=user == owner or f"event:{i}" in perms,
             )
-            for i, t, d, p, n, team, owner, start, end in c.execute(
+            for i, t, d, p, n, team, owner, start, end, mode in c.execute(
                 """
-            select e.id,title,description,phase,(select count(*) from squads where event=e.id),m.name,e.owner,s.start,s.finish
-            from events e left join schedules s on s.event=e.id left join members m on m.event=e.id and m.login=? order by e.id desc""",
+            select e.id,title,description,phase,(select count(*) from entries where event=e.id and status='已通过'),m.name,e.owner,s.start,s.finish,r.mode
+            from events e join rules r on r.event=e.id left join schedules s on s.event=e.id left join members m on m.event=e.id and m.login=? order by e.id desc""",
                 (user,),
             )
             if p != "草稿" or user == owner or f"event:{i}" in perms
@@ -87,6 +89,7 @@ def create(data: dict, r: Request):
             (title, desc, user),
         ).lastrowid
         configure(c, eid, data)
+        configure_rules(c, eid, data)
         return eid
 
 
@@ -98,7 +101,7 @@ def detail(eid: int, r: Request):
         ranks = c.execute(
             """select t.name,coalesce(sum(a.points),0) score from squads t
             left join scores a on a.event=t.event and a.name=t.name and a.practice=0 and a.points>0 and (? is null or a.id<=?)
-            where t.event=? group by t.name order by score desc,max(a.id),t.name""",
+            join entries reg on reg.event=t.event and reg.name=t.name and reg.status='已通过' where t.event=? group by t.name order by score desc,max(a.id),t.name""",
             (cut, cut, eid),
         ).fetchall()
         done = [
@@ -123,13 +126,49 @@ def detail(eid: int, r: Request):
         invite = c.execute(
             "select token from squads where event=? and name=?", (eid, me)
         ).fetchone()
-        show_tasks = judge or (me and phase not in ("报名中", "草稿"))
+        allowed = active(c, eid, me)
+        rule = rules(c, eid)
+        reg = entries(c, eid, me, judge)
+        mine = next((v for v in reg if v["name"] == me), None)
+        show_tasks = judge or (allowed and phase not in ("报名中", "草稿"))
+        from .library import attachments
+        from .reports import overview
+
         return dict(
             now=now,
+            rule=rule,
+            entries=reg,
+            approved=allowed,
+            canRegister=available(rule, phase, now),
+            captain=bool(mine and mine["captain"] == user),
+            materials=attachments(c, eid) if show_tasks else {},
+            origins={
+                tid: [item, v]
+                for tid, item, v in c.execute(
+                    "select task,item,version from origins where event=?", (eid,)
+                )
+            }
+            if judge
+            else {},
+            papers=overview(c, eid, me, judge)
+            if phase in ("已结束", "复现中") and (allowed or judge)
+            else [],
+            solved=[
+                x[0]
+                for x in c.execute(
+                    "select task from scores where event=? and name=? and points>0 and practice=0",
+                    (eid, me),
+                )
+            ],
             start=start,
             freeze=freeze,
             finish=finish,
-            invite=invite[0] if invite and phase in ("报名中", "比赛中") else None,
+            invite=invite[0]
+            if invite
+            and available(rule, phase, now)
+            and rule["mode"] == "team"
+            and (rule["legacy"] or mine and mine["status"] in ("待提交", "已驳回"))
+            else None,
             teammates=[
                 x[0]
                 for x in c.execute(
@@ -169,30 +208,25 @@ def change(eid: int, op: str, data: dict, r: Request):
         now = sync(c)
         user, me, (_, _, phase, _, _), judge = context(c, r, eid)
         require(user)
-        if op in ("create", "join"):
-            check(phase in ("报名中", "比赛中"), "报名已截止")
-            check(not me, "本场已有队伍")
-            token = value
-            if op == "create":
-                check(
-                    re.fullmatch(r"[\w-]{2,16}", value),
-                    "队名需为 2 至 16 位文字、数字、下划线或短横线",
-                )
-                check(
-                    not c.execute(
-                        "select 1 from squads where event=? and name=?", (eid, value)
-                    ).fetchone(),
-                    "队名已使用",
-                )
-                token = secrets.token_urlsafe(20)
-                c.execute("insert into squads values(?,?,?)", (eid, value, token))
-            row = c.execute(
-                "select name from squads where event=? and token=?", (eid, token)
-            ).fetchone()
-            check(row, "本场队伍码无效")
-            c.execute("insert into members values(?,?,?)", (eid, user, row[0]))
-            return "请保存队伍码以邀请队友：" + token
+        if op in (
+            "create",
+            "join",
+            "solo",
+            "apply",
+            "withdraw",
+            "approve",
+            "reject",
+            "leave",
+        ):
+            return register(c, eid, op, data, user, me, judge, phase, now)
         if op == "submit":
+            require(
+                not judge
+                and active(c, eid, me)
+                and not c.execute(
+                    "select 1 from staff where event=? and login=?", (eid, user)
+                ).fetchone()
+            )
             check(me and phase in ("比赛中", "封榜中", "复现中"), "当前无法答题")
             i = data.get("task")
             check(type(i) == int and 0 <= i < 2**63 and value, "请检查题目和答案")
@@ -230,7 +264,9 @@ def change(eid: int, op: str, data: dict, r: Request):
                     > 1,
                     "发布后需保留至少一题",
                 )
-            return manage(c, eid, op, data, user)
+            from .library import save_event
+
+            return save_event(c, eid, op, data, user)
         if op == "notice":
             check(0 < len(value) <= 500, "公告需为 1 至 500 字")
             c.execute("insert into notices(event,body) values(?,?)", (eid, value))
@@ -238,12 +274,20 @@ def change(eid: int, op: str, data: dict, r: Request):
         if op == "edit":
             if phase in ("草稿", "报名中"):
                 configure(c, eid, data)
+            if "mode" in data:
+                check(phase == "草稿", "发布后不可变更参赛规则")
+                configure_rules(c, eid, data)
             title, desc = metadata(data, c, eid)
             c.execute(
                 "update events set title=?,description=? where id=?", (title, desc, eid)
             )
         elif op == "remove":
             check(phase == "报名中", "仅报名期间可移除成员")
+            found = c.execute(
+                "select name from members where event=? and login=?", (eid, value)
+            ).fetchone()
+            check(found, "成员不存在")
+            removed = found[0]
             c.execute(
                 "update squads set token=? where event=? and name=(select name from members where event=? and login=?)",
                 (secrets.token_urlsafe(20), eid, eid, value),
@@ -254,6 +298,11 @@ def change(eid: int, op: str, data: dict, r: Request):
                 ).rowcount,
                 "成员不存在",
             )
+            c.execute(
+                """update entries set captain=(select login from members where event=entries.event and name=entries.name order by rowid limit 1),status='待提交' where event=? and name=?""",
+                (eid, removed),
+            )
+            c.execute("delete from entries where event=? and captain is null", (eid,))
             c.execute(
                 "delete from squads where event=? and name not in (select name from members where event=?)",
                 (eid, eid),
@@ -271,6 +320,8 @@ def change(eid: int, op: str, data: dict, r: Request):
                     ).fetchone(),
                     "请先创建至少一道题目",
                 )
+            if value == "已结束":
+                c.execute("update rules set ended=? where event=?", (now, eid))
             cutoff = (
                 c.execute(
                     "select coalesce(max(id),0) from scores where event=?", (eid,)

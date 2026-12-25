@@ -60,8 +60,15 @@ def test_flow():
         assert a.post(path + "/phase", json={"value": "比赛中"}).status_code == 403
         assert root.post(path + "/edit", json={"title": "新生赛二"}).is_success
         assert a.post(path + "/create", json={"value": "Test"}).is_success
+        assert not a.post(path + "/apply", json={}).is_success
+        assert b.post(
+            path + "/join", json={"value": a.get(path).json()["invite"]}
+        ).is_success
+        assert not b.post(path + "/apply", json={}).is_success
+        assert a.post(path + "/apply", json={}).is_success
+        assert root.post(path + "/approve", json={"names": ["Test"]}).is_success
         assert not a.get(path).json()["roster"]
-        assert root.get(path).json()["roster"] == [["Test", "alice"]]
+        assert root.get(path).json()["roster"] == [["Test", "alice"], ["Test", "bob"]]
         assert not a.post("/api/events", json={"title": "另一个赛事"}).is_success
         assert post(root, "assign", name="alice", items=[]).is_success
         assert post(a, "phase", value="比赛中").status_code == 403
@@ -110,20 +117,27 @@ def test_flow():
         with patch("backend.schedule.time", return_value=1000) as clock:
             event = root.post(
                 "/api/events",
-                json=dict(title="定时赛", start=1100, freeze=1150, finish=1200),
+                json=dict(
+                    title="定时赛",
+                    mode="solo",
+                    review="auto",
+                    start=1100,
+                    freeze=1150,
+                    finish=1200,
+                ),
             ).json()
             url = f"/api/events/{event}"
             assert root.post(url + "/add-question", json=question).is_success
             assert root.post(url + "/phase", json={"value": "报名中"}).is_success
-            assert b.post(url + "/create", json={"value": "Blue"}).is_success
+            assert b.post(url + "/solo", json={"value": "Blue"}).is_success
             assert not b.get(url).json()["tasks"]
             clock.return_value = 1101
             assert b.get(url).json()["phase"] == "比赛中"
             clock.return_value = 1151
             assert b.post(url + "/submit", json={"task": 0, "value": "120"}).is_success
-            assert b.get(url).json()["ranks"] == [["Blue", 0]]
+            assert b.get(url).json()["ranks"] == [["bob", 0]]
             clock.return_value = 1200
-            assert b.get(url).json()["ranks"] == [["Blue", 150]]
+            assert b.get(url).json()["ranks"] == [["bob", 150]]
             assert b.get(url).json()["phase"] == "已结束"
         print("PASS")
 

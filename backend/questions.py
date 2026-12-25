@@ -82,4 +82,4 @@ def manage(c, eid, op, data, user):
     c.execute(
         "insert into audit(actor,op,target) values(?,?,?)", (user, op, f"{eid}:{tid}")
     )
-    return "题目已删除" if op == "delete-question" else "题目已保存"
+    return tid

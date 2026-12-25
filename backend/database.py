@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from argon2 import PasswordHasher
 
 ph = PasswordHasher()
-permissions = ["账号管理", "角色授权", "创建赛事"]
+permissions = ["账号管理", "角色授权", "创建赛事", "公共题库"]
 
 
 @contextmanager
@@ -22,6 +22,18 @@ with db() as c:
     c.executescript("""
 
     begin immediate;
+    create table if not exists rules(event integer primary key,mode text,minimum int,maximum int,capacity int,manual int,late int,until_at int,hours int,ended int,legacy int);
+    create table if not exists entries(event int,name text,captain text,status text,note text default '', primary key(event,name));
+    create table if not exists decisions(event int,name text,actor text,status text,note text,at int default(unixepoch()));
+    create table if not exists bank(id integer primary key,creator text,state text,version int);
+    create table if not exists editions(item int,version int,body text,at int default(unixepoch()),primary key(item,version));
+    create table if not exists origins(event int,task int,item int,version int,primary key(event,task));
+    create table if not exists asset_alias(id text primary key,source text);
+    create table if not exists assets(id text primary key,filename text,size int,owner text,kind text,at int default(unixepoch()));
+    create table if not exists materials(event int,task int,files text,primary key(event,task));
+    create table if not exists papers(id integer primary key,event int,name text,task int,actor text,body text,pdf text,status text,note text,until_at int,at int default(unixepoch()));
+    create index if not exists paper_history on papers(event,name,task,id);
+    create table if not exists staff(event int,login text,primary key(event,login));
     create table if not exists schedules(event integer primary key, start integer, freeze integer, finish integer);
     create table if not exists notices(id integer primary key,event integer,body text,at text default current_timestamp);
     create table if not exists events(id integer primary key, title text unique, description text, phase text, cutoff integer, owner text);
@@ -84,6 +96,12 @@ with db() as c:
                 "insert into questions values(?,?,?,?,?,?,?,?,0)",
                 [(eid, i, *row) for i, row in enumerate(tasks)],
             )
+
+    c.execute("""insert or ignore into rules
+        select id,'team',1,50,50,0,1,null,24,
+        case when phase in ('已结束','复现中') then unixepoch() end,1 from events""")
+    c.execute("""insert or ignore into entries(event,name,captain,status)
+        select event,name,(select login from members m where m.event=s.event and m.name=s.name order by rowid limit 1),'已通过' from squads s""")
 
 
 def labels(c):

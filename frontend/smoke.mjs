@@ -87,7 +87,30 @@ try {
   await click("登录 / 注册");
   await credentials("admin");
   await click("登录");
+  await click("管理工作台");
+  await click("公共题库");
+  await click("＋ 新建公共题目");
+  await field("title", "事件日志");
+  await field("category", "日志分析");
+  await field("prompt", "统计事件数量");
+  await field("answer", "2");
+  await page
+    .getByLabel("上传附件")
+    .setInputFiles({
+      name: "events.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("one\ntwo"),
+    });
+  await page.getByText(/events.txt/).waitFor();
+  await click("保存题目");
+  await page.getByText("事件日志", { exact: true }).waitFor();
+  if (process.env.PREVIEW)
+    await page.screenshot({
+      path: process.env.PREVIEW + "/Library.png",
+      fullPage: true,
+    });
   await click("＋ 创建赛事");
+  await field("minimum", "1");
   await field("title", "新生赛");
   await click("保存草稿");
   await click("＋ 新建题目");
@@ -105,6 +128,11 @@ try {
   await page.getByText("题目已保存").waitFor();
   await click("×");
   await page.getByText("250 pts").waitFor();
+  await click("赛事选题");
+  await page.getByLabel("选择事件日志").check();
+  await click("选入比赛 (1)");
+  await page.getByText("已更新赛事题目").waitFor();
+  await click("赛事管理");
   await click("发布并开放报名");
   await click("确认");
   await click("×");
@@ -168,6 +196,19 @@ try {
     await click("确认");
     await click("×");
   };
+  await act("提交报名");
+  await player.locator(".entry b").getByText("待审核").waitFor();
+  await click("报名审核");
+  await page.getByRole("button", { name: "通过", exact: true }).waitFor();
+  await page.waitForTimeout(550);
+  if (process.env.PREVIEW)
+    await page.screenshot({
+      path: process.env.PREVIEW + "/Registrations.png",
+      fullPage: true,
+    });
+  await click("通过");
+  await page.getByText("审核已保存").waitFor();
+  await click("赛事管理");
   await phase("立即开赛");
   await player.locator(".card").filter({ hasText: "样本统计" }).click();
   await player.locator("input[name=value]").fill("3");
@@ -176,6 +217,25 @@ try {
   await act("×");
   await phase("冻结公开榜");
   await phase("结束并结算");
+  await act("WriteUp");
+  await act("打开报告");
+  await player.locator(".writing").fill("## 统计方法\n逐条核对。");
+  await act("提交评审");
+  await player
+    .locator(".reports b")
+    .getByText("待评审", { exact: true })
+    .waitFor();
+  await click("WriteUp");
+  await click("查看评审");
+  await page.getByText(/逐条核对/).waitFor();
+  await page.waitForTimeout(550);
+  if (process.env.PREVIEW)
+    await page.screenshot({
+      path: process.env.PREVIEW + "/Review.png",
+      fullPage: true,
+    });
+  await click("评审通过");
+  await page.locator(".reports b").getByText("已通过").waitFor();
   await click("积分榜");
   await page.locator(".podium").getByText("250 pts").waitFor();
   await page.locator("article").getByText("250 pts").waitFor();
