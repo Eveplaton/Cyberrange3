@@ -3,8 +3,11 @@ from fastapi import APIRouter, Request, HTTPException
 from .database import db, identity, require, check
 from .questions import questions, manage
 
+from .schedule import configure, timing, sync
+
 router = APIRouter()
 transitions = {
+    "草稿": ["报名中"],
     "报名中": ["比赛中"],
     "比赛中": ["封榜中", "已结束"],
     "封榜中": ["已结束"],
@@ -33,6 +36,8 @@ def context(c, r, eid):
     ).fetchone()
     if not event:
         raise HTTPException(404, "赛事不存在")
+    if event[2] == "草稿":
+        require(user == event[4] or f"event:{eid}" in perms)
     member = c.execute(
         "select name from members where event=? and login=?", (eid, user)
     ).fetchone()
@@ -47,15 +52,27 @@ def context(c, r, eid):
 @router.get("")
 def events(r: Request):
     with db() as c:
-        user, _ = identity(c, r)
+        sync(c)
+        user, perms = identity(c, r)
         return [
-            dict(id=i, title=t, description=d, phase=p, count=n, team=team)
-            for i, t, d, p, n, team in c.execute(
+            dict(
+                id=i,
+                title=t,
+                description=d,
+                phase=p,
+                count=n,
+                team=team,
+                start=start,
+                finish=end,
+                judge=user == owner or f"event:{i}" in perms,
+            )
+            for i, t, d, p, n, team, owner, start, end in c.execute(
                 """
-            select e.id,title,description,phase,(select count(*) from squads where event=e.id),m.name
-            from events e left join members m on m.event=e.id and m.login=? order by e.id desc""",
+            select e.id,title,description,phase,(select count(*) from squads where event=e.id),m.name,e.owner,s.start,s.finish
+            from events e left join schedules s on s.event=e.id left join members m on m.event=e.id and m.login=? order by e.id desc""",
                 (user,),
             )
+            if p != "草稿" or user == owner or f"event:{i}" in perms
         ]
 
 
@@ -65,15 +82,18 @@ def create(data: dict, r: Request):
         user, perms = identity(c, r)
         require("创建赛事" in perms)
         title, desc = metadata(data, c)
-        return c.execute(
-            "insert into events(title,description,phase,owner) values(?,?,'报名中',?)",
+        eid = c.execute(
+            "insert into events(title,description,phase,owner) values(?,?,'草稿',?)",
             (title, desc, user),
         ).lastrowid
+        configure(c, eid, data)
+        return eid
 
 
 @router.get("/{eid}")
 def detail(eid: int, r: Request):
     with db() as c:
+        now = sync(c)
         user, me, (title, description, phase, cut, owner), judge = context(c, r, eid)
         ranks = c.execute(
             """select t.name,coalesce(sum(a.points),0) score from squads t
@@ -99,7 +119,27 @@ def detail(eid: int, r: Request):
             if judge
             else []
         )
+        start, freeze, finish = timing(c, eid)
+        invite = c.execute(
+            "select token from squads where event=? and name=?", (eid, me)
+        ).fetchone()
+        show_tasks = judge or (me and phase not in ("报名中", "草稿"))
         return dict(
+            now=now,
+            start=start,
+            freeze=freeze,
+            finish=finish,
+            invite=invite[0] if invite and phase in ("报名中", "比赛中") else None,
+            teammates=[
+                x[0]
+                for x in c.execute(
+                    "select login from members where event=? and name=?", (eid, me)
+                )
+            ],
+            notices=c.execute(
+                "select body,at from notices where event=? order by id desc limit 20",
+                (eid,),
+            ).fetchall(),
             id=eid,
             title=title,
             description=description,
@@ -110,8 +150,10 @@ def detail(eid: int, r: Request):
             ranks=ranks,
             done=done,
             history=history,
-            options=transitions[phase],
-            tasks=questions(c, eid, judge or (me and phase != "报名中")),
+            options=[]
+            if start and phase in ("报名中", "比赛中", "封榜中")
+            else transitions[phase],
+            tasks=questions(c, eid, True) if show_tasks else [],
         )
 
 
@@ -119,6 +161,7 @@ def detail(eid: int, r: Request):
 def change(eid: int, op: str, data: dict, r: Request):
     value = str(data.get("value", "")).strip()
     with db() as c:
+        now = sync(c)
         user, me, (_, _, phase, _, _), judge = context(c, r, eid)
         require(user)
         if op in ("create", "join"):
@@ -172,15 +215,34 @@ def change(eid: int, op: str, data: dict, r: Request):
             )
         require(judge)
         if op in ("add-question", "edit-question", "delete-question"):
-            check(phase == "报名中", "开赛后题目已锁定")
+            check(phase in ("草稿", "报名中"), "开赛后题目已锁定")
+            if phase == "报名中" and op == "delete-question":
+                check(
+                    c.execute(
+                        "select count(*) from questions where event=? and deleted=0",
+                        (eid,),
+                    ).fetchone()[0]
+                    > 1,
+                    "发布后需保留至少一题",
+                )
             return manage(c, eid, op, data, user)
+        if op == "notice":
+            check(0 < len(value) <= 500, "公告需为 1 至 500 字")
+            c.execute("insert into notices(event,body) values(?,?)", (eid, value))
+            return "公告已发布"
         if op == "edit":
+            if phase in ("草稿", "报名中"):
+                configure(c, eid, data)
             title, desc = metadata(data, c, eid)
             c.execute(
                 "update events set title=?,description=? where id=?", (title, desc, eid)
             )
         elif op == "remove":
             check(phase == "报名中", "仅报名期间可移除成员")
+            c.execute(
+                "update squads set token=? where event=? and name=(select name from members where event=? and login=?)",
+                (secrets.token_urlsafe(20), eid, eid, value),
+            )
             check(
                 c.execute(
                     "delete from members where event=? and login=?", (eid, value)
@@ -193,7 +255,11 @@ def change(eid: int, op: str, data: dict, r: Request):
             )
         else:
             check(op == "phase" and value in transitions[phase], "无效状态变更")
-            if value == "比赛中":
+            start = timing(c, eid)[0]
+            check(not start or phase in ("草稿", "已结束"), "当前为自动赛程")
+            if phase == "草稿" and start:
+                check(start > now, "开赛时间已过，请编辑赛程")
+            if value in ("报名中", "比赛中"):
                 check(
                     c.execute(
                         "select 1 from questions where event=? and deleted=0", (eid,)

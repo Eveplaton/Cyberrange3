@@ -1,3 +1,4 @@
+import { Schedule, phases, effects } from "./Flow";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Layers, CircleUserRound } from "lucide-react";
@@ -17,6 +18,7 @@ const accounts: Record<string, string> = {
   启用账号: "toggle",
 };
 const actions: Record<string, string> = {
+  发布公告: "notice",
   切换阶段: "phase",
   新建题目: "add-question",
   编辑题目: "edit-question",
@@ -27,16 +29,35 @@ const actions: Record<string, string> = {
   题目: "submit",
   移出名单: "remove",
 };
+function currentPage() {
+  const hash = location.hash;
+  if (hash === "#/users") return -1;
+  const id = hash.match(/^#\/events\/(\d{1,12})$/);
+  return id ? Number(id[1]) : 0;
+}
 function App() {
   const [s, set] = useState<Access>(),
     [list, update] = useState<Summary[]>([]),
     [g, game] = useState<Game>();
-  const [page, go] = useState(0),
+  const [page, setPage] = useState(currentPage),
     [modal, show] = useState(""),
     [target, choose] = useState(""),
     [msg, tell] = useState(""),
     [offline, fail] = useState(false),
     [busy, lock] = useState(false);
+  function go(id: number) {
+    location.hash = id > 0 ? "/events/" + id : id === -1 ? "/users" : "/";
+    setPage(id);
+  }
+  useEffect(() => {
+    function navigate() {
+      show("");
+      setPage(currentPage());
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, []);
   const version = useRef(0);
   async function refresh() {
     const current = ++version.current;
@@ -52,6 +73,20 @@ function App() {
       game(d);
       fail(false);
     } catch {
+      if (current === version.current && page > 0) {
+        try {
+          const accessible = await api<Summary[]>("events");
+          if (
+            current === version.current &&
+            !accessible.some((x) => x.id === page)
+          ) {
+            open("");
+            game(undefined);
+            go(0);
+            return;
+          }
+        } catch {}
+      }
       if (current === version.current) fail(true);
     }
   }
@@ -72,7 +107,12 @@ function App() {
     e.preventDefault();
     if (busy) return;
     const form = new FormData(e.currentTarget);
-    const values = Object.fromEntries(form);
+    const values: Record<string, unknown> = Object.fromEntries(form);
+    for (const key of ["start", "freeze", "finish"])
+      if (form.has(key))
+        values[key] = values[key]
+          ? new Date(String(values[key])).getTime() / 1000
+          : null;
     lock(true);
     try {
       if (accounts[modal]) {
@@ -98,11 +138,17 @@ function App() {
           "events/" + page + "/" + actions[modal],
           {
             ...values,
-            value: modal === "移出名单" ? target : values.value,
+            value: ["移出名单", "切换阶段"].includes(modal)
+              ? target
+              : values.value,
             task: Number(target),
           },
         );
         await refresh();
+        if (modal === "题目" && message.includes("有误")) {
+          tell(message);
+          return;
+        }
         open("提示");
         tell(message);
       }
@@ -167,7 +213,12 @@ function App() {
           </>
         ) : page > 0 ? (
           g?.id === page ? (
-            <Arena key={page} g={g} open={open} back={() => go(0)} />
+            <Arena
+              key={page + ":" + s.user + ":" + g.judge}
+              g={g}
+              open={open}
+              back={() => go(0)}
+            />
           ) : (
             "正在加载赛事…"
           )
@@ -202,8 +253,15 @@ function App() {
                   name="description"
                   maxLength={500}
                   defaultValue={modal === "编辑赛事" ? g?.description : ""}
-                  placeholder="赛事简介（选填）"
+                  placeholder="赛事简介与参赛规则（选填）"
                 />
+                {(modal === "创建赛事" ||
+                  ["草稿", "报名中"].includes(g?.phase || "")) && (
+                  <Schedule g={modal === "编辑赛事" ? g : undefined} />
+                )}
+                {modal === "创建赛事" && (
+                  <p>保存后进入私有草稿，添加题目并发布后选手才能报名。</p>
+                )}
               </>
             ) : modal === "删除题目" ? (
               <p>确认从本场比赛删除「{task?.[1]}」？</p>
@@ -259,16 +317,20 @@ function App() {
                   }
                 />
               </>
+            ) : modal === "发布公告" ? (
+              <textarea
+                name="value"
+                required
+                maxLength={500}
+                placeholder="填写本场比赛公告"
+              />
             ) : modal === "移出名单" ? (
               <p>确认将 {target} 移出本场比赛？</p>
             ) : modal === "切换阶段" ? (
               <>
-                <p>当前{g?.phase}，变更不可撤销。</p>
-                <select name="value">
-                  {g?.options.map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
+                <h3>{phases[target]}</h3>
+                <p>{effects[target]}</p>
+                <input type="hidden" name="value" value={target} />
               </>
             ) : modal === "题目" && task ? (
               <>
@@ -310,9 +372,15 @@ function App() {
               <button disabled={busy} className="green">
                 {busy
                   ? "处理中…"
-                  : modal === "登录" || modal === "注册"
-                    ? modal
-                    : "确认"}
+                  : modal === "题目"
+                    ? g?.phase === "复现中"
+                      ? "提交练习"
+                      : "提交答案"
+                    : modal === "创建赛事"
+                      ? "保存草稿"
+                      : modal === "登录" || modal === "注册"
+                        ? modal
+                        : "确认"}
               </button>
             )}
           </form>

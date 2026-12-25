@@ -11,11 +11,21 @@ export type Summary = {
   title: string;
   description: string;
   phase: string;
+  start: number | null;
+  finish: number | null;
+  judge: boolean;
   count: number;
   team: string | null;
 };
 export type Game = Pick<Summary, "id" | "title" | "description" | "phase"> & {
   judge: boolean;
+  now: number;
+  start: number | null;
+  freeze: number | null;
+  finish: number | null;
+  invite: string | null;
+  teammates: string[];
+  notices: [string, string][];
   options: string[];
   roster: [string, string][];
   me: string | null;

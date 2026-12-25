@@ -1,3 +1,4 @@
+import { Controls, Timer, date, exportRanks } from "./Flow";
 import { useState } from "react";
 import { ArrowUpRight, Check, Shield } from "lucide-react";
 import type { Game, Summary, Open } from "./api";
@@ -13,7 +14,15 @@ export function Lobby({
   open: Open;
 }) {
   const [query, set] = useState("");
-  const filtered = list.filter((x) => (x.title + x.phase).includes(query));
+  const [filter, select] = useState("全部赛事");
+  const filtered = list.filter(
+    (x) =>
+      (filter === "全部赛事" ||
+        filter === x.phase ||
+        (filter === "我参加的" && x.team) ||
+        (filter === "我管理的" && x.judge)) &&
+      (x.title + x.phase).includes(query),
+  );
   return (
     <>
       <section>
@@ -30,7 +39,24 @@ export function Lobby({
         )}
       </section>
       <div className="toolbar">
-        <h2>全部赛事</h2>
+        {[
+          "全部赛事",
+          "我参加的",
+          "我管理的",
+          "报名中",
+          "比赛中",
+          "封榜中",
+          "已结束",
+          "复现中",
+        ].map((f) => (
+          <button
+            key={f}
+            className={filter === f ? "active" : ""}
+            onClick={() => select(f)}
+          >
+            {f}
+          </button>
+        ))}
         <input
           className="right"
           placeholder="搜索赛事名称或状态"
@@ -46,6 +72,10 @@ export function Lobby({
               <b>{x.phase}</b>
             </span>
             <h3>{x.title}</h3>
+            <small>
+              {x.start ? date(x.start) + " – " + date(x.finish) : "手动赛程"}　
+              {x.judge ? "管理权限" : ""}
+            </small>
             <p>{x.description || "团队赛 · 校园实训"}</p>
             <span>
               {x.count} 支队伍　{x.team ? "我的队伍 · " + x.team : "进入赛事"}
@@ -67,7 +97,13 @@ export function Arena({
   open: Open;
   back: () => void;
 }) {
-  const [tab, set] = useState("赛题");
+  const [tab, set] = useState(
+    g.judge ? "赛事管理" : g.phase === "已结束" ? "积分榜" : "赛题",
+  );
+  const [category, choose] = useState("全部");
+  const [copied, copy] = useState(false);
+  const pre = ["草稿", "报名中"].includes(g.phase);
+  const rank = g.ranks.findIndex((x) => x[0] === g.me);
   return (
     <>
       <button onClick={back}>← 比赛大厅</button>
@@ -78,30 +114,93 @@ export function Arena({
         <p>
           {g.phase}　·　{g.ranks.length} 支队伍　·　{g.me || "未报名"}
         </p>
-        {!g.me && ["报名中", "比赛中"].includes(g.phase) && (
+        <Timer g={g} />
+        <p>
+          {g.start
+            ? "开赛 " +
+              date(g.start) +
+              (g.freeze ? "　封榜 " + date(g.freeze) : "") +
+              "　结束 " +
+              date(g.finish)
+            : "裁判手动控制赛程"}
+          　·　同分按最后一次得分先后排序
+        </p>
+        {g.me && (
+          <p>
+            公开排名 #{rank + 1}　·　{g.ranks[rank]?.[1]} 分　·　队员{" "}
+            {g.teammates.join("、")}
+          </p>
+        )}
+        {!g.judge && !g.me && ["报名中", "比赛中"].includes(g.phase) && (
           <button className="green" onClick={() => open("创建队伍")}>
             报名参赛
           </button>
         )}
       </section>
+      {g.invite && (
+        <article>
+          队伍邀请码 <code>{g.invite}</code>
+          <button
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(g.invite!);
+                copy(true);
+                setTimeout(() => copy(false), 2000);
+              } catch {
+                window.prompt("复制邀请码", g.invite!);
+              }
+            }}
+          >
+            {copied ? "已复制" : "复制邀请码"}
+          </button>
+        </article>
+      )}
+      {g.notices.length > 0 && (
+        <article>
+          <b>最新公告</b>
+          {g.notices[0][0]}
+        </article>
+      )}
+      {g.phase === "封榜中" && (
+        <article>公开排名已冻结，仍可提交答案。结束后公布最终分数。</article>
+      )}
+      {g.phase === "复现中" && <article>赛后练习不改变正式成绩。</article>}
       <div className="toolbar">
-        {["赛题", "积分榜", "提交记录", ...(g.judge ? ["赛事管理"] : [])].map(
-          (x) => (
-            <button
-              key={x}
-              className={tab === x ? "active" : ""}
-              onClick={() => set(x)}
-            >
-              {x === "赛事管理" && <Shield size={16} />}
-              {x}
-            </button>
-          ),
-        )}
+        {[
+          "赛题",
+          "积分榜",
+          "提交记录",
+          "公告",
+          ...(g.judge ? ["赛事管理"] : []),
+        ].map((x) => (
+          <button
+            key={x}
+            className={tab === x ? "active" : ""}
+            onClick={() => set(x)}
+          >
+            {x === "赛事管理" && <Shield size={16} />}
+            {x}
+          </button>
+        ))}
       </div>
-      {(tab === "赛题" || tab === "赛事管理") && g.judge && (
+      {tab === "赛事管理" && g.judge && <Controls g={g} open={open} />}
+      {tab === "公告" && (
+        <>
+          {!g.notices.length && "暂无公告"}
+          {g.notices.map(([body, when], i) => (
+            <article key={i}>
+              {body}
+              <small>
+                {new Date(when.replace(" ", "T") + "Z").toLocaleString()}
+              </small>
+            </article>
+          ))}
+        </>
+      )}
+      {tab === "赛事管理" && g.judge && (
         <div className="toolbar">
           <h2>题目管理 · {g.tasks.length}</h2>
-          {g.phase === "报名中" ? (
+          {pre ? (
             <button className="green" onClick={() => open("新建题目")}>
               ＋ 新建题目
             </button>
@@ -110,43 +209,76 @@ export function Arena({
           )}
         </div>
       )}
-      {tab === "赛题" && !g.tasks.length && <p>本场暂无题目</p>}
+      {tab === "赛题" && !g.tasks.length && (
+        <article>
+          {g.judge
+            ? "在赛事管理中添加题目"
+            : !g.me
+              ? "仅参赛队伍可查看题目"
+              : "已报名，开赛后将自动显示赛题"}
+        </article>
+      )}
+      {tab === "赛题" && g.tasks.length > 0 && (
+        <div className="toolbar">
+          {Array.from(new Set(["全部", ...g.tasks.map((t) => t[0])])).map(
+            (cat) => (
+              <button
+                className={cat === category ? "active" : ""}
+                key={cat}
+                onClick={() => choose(cat)}
+              >
+                {cat}
+              </button>
+            ),
+          )}
+          <small>
+            已完成 {g.done.length} / {g.tasks.length}
+          </small>
+        </div>
+      )}
       {tab === "赛题" && (
         <div className="grid">
-          {g.tasks.map(([cat, title, points, , , i]) => (
-            <button
-              key={i}
-              className="card"
-              disabled={
-                !g.judge && !g.me && !["报名中", "比赛中"].includes(g.phase)
-              }
-              onClick={() =>
-                g.me || g.judge ? open("题目", String(i)) : open("创建队伍")
-              }
-            >
-              <span>
-                {cat}
-                <b>{points} pts</b>
-              </span>
-              <h3>{title}</h3>
-              <span>
-                {g.done.includes(i) ? (
-                  <>
-                    已完成 <Check />
-                  </>
-                ) : g.phase === "报名中" ? (
-                  "待开赛"
-                ) : (
-                  "查看题目"
-                )}
-              </span>
-            </button>
-          ))}
+          {g.tasks
+            .filter((t) => category === "全部" || t[0] === category)
+            .map(([cat, title, points, , , i]) => (
+              <button
+                key={i}
+                className="card"
+                disabled={
+                  !g.judge && !g.me && !["报名中", "比赛中"].includes(g.phase)
+                }
+                onClick={() =>
+                  g.me || g.judge ? open("题目", String(i)) : open("创建队伍")
+                }
+              >
+                <span>
+                  {cat}
+                  <b>{points} pts</b>
+                </span>
+                <h3>{title}</h3>
+                <span>
+                  {g.done.includes(i) ? (
+                    <>
+                      已完成 <Check />
+                    </>
+                  ) : pre ? (
+                    "待开赛"
+                  ) : (
+                    "查看题目"
+                  )}
+                </span>
+              </button>
+            ))}
         </div>
       )}
       {tab === "积分榜" && (
         <>
           {g.phase === "封榜中" && <p>公开排名已冻结</p>}
+          {g.judge && ["已结束", "复现中"].includes(g.phase) && (
+            <button className="green" onClick={() => exportRanks(g)}>
+              导出最终成绩 CSV
+            </button>
+          )}
           {g.ranks.map(([name, n], i) => (
             <article key={name}>
               #{i + 1}　{name}
@@ -170,20 +302,12 @@ export function Arena({
       )}
       {tab === "赛事管理" && g.judge && (
         <>
-          <div className="toolbar">
-            <button onClick={() => open("编辑赛事")}>编辑赛事</button>
-            {g.options.length > 0 && (
-              <button className="green" onClick={() => open("切换阶段")}>
-                切换阶段
-              </button>
-            )}
-          </div>
           {g.tasks.map(([category, title, points, , , id]) => (
             <article key={id}>
               <button onClick={() => open("题目", String(id))}>{title}</button>
               <small>{category}</small>
               <b>{points} pts</b>
-              {g.phase === "报名中" && (
+              {pre && (
                 <>
                   <button onClick={() => open("编辑题目", String(id))}>
                     编辑

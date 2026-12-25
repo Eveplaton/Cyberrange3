@@ -68,7 +68,7 @@ try {
   await click("登录");
   await click("＋ 创建赛事");
   await field("title", "新生赛");
-  await click("确认");
+  await click("保存草稿");
   await click("＋ 新建题目");
   await field("title", "样本统计");
   await field("category", "数据分析");
@@ -84,6 +84,9 @@ try {
   await page.getByText("题目已保存").waitFor();
   await click("×");
   await page.getByText("250 pts").waitFor();
+  await click("发布并开放报名");
+  await click("确认");
+  await click("×");
   await click("权限后台");
   await click("＋ 新建账号");
   await credentials("alice");
@@ -108,6 +111,49 @@ try {
   await field("title", "新生挑战");
   await click("确认");
   await page.getByText("赛事已更新").waitFor();
+  await click("×");
+  const player = await browser.newPage();
+  player.setDefaultTimeout(10000);
+  const act = (name) =>
+    player.getByRole("button", { name, exact: true }).click();
+  await player.goto("http://127.0.0.1:15173");
+  await act("登录 / 注册");
+  await act("注册选手账号");
+  for (const action of ["注册", "登录"]) {
+    await player.locator("input[name=name]").fill("player01");
+    await player.locator("input[name=password]").fill(password);
+    await act(action);
+    if (action === "注册") await player.getByText("注册成功，请登录").waitFor();
+  }
+  await player.getByRole("button", { name: "player01" }).waitFor();
+  await player.locator(".card").filter({ hasText: "新生挑战" }).click();
+  await act("报名参赛");
+  await player.locator("input[name=value]").fill("蓝队");
+  await act("确认");
+  await act("×");
+  await player.getByText("复制邀请码").waitFor();
+  await player.reload();
+  await player.getByText("复制邀请码").waitFor();
+  const phase = async (name) => {
+    await click(name);
+    await click("确认");
+    await click("×");
+  };
+  await phase("立即开赛");
+  await player.locator(".card").filter({ hasText: "样本统计" }).click();
+  await player.locator("input[name=value]").fill("3");
+  await act("提交答案");
+  await player.getByText("回答正确 +250").waitFor();
+  await act("×");
+  await phase("冻结公开榜");
+  await phase("结束并结算");
+  await click("积分榜");
+  await page.getByText("250 pts").waitFor();
+  const file = page.waitForEvent("download");
+  await click("导出最终成绩 CSV");
+  await file;
+  await click("赛事管理");
+  await phase("开放赛后复现");
   console.log("Browser PASS");
 } finally {
   await browser?.close();

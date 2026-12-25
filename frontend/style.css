@@ -285,3 +285,76 @@ form .green {
 form p {
   overflow-wrap: anywhere;
 }
+.panel {
+  background: white;
+  border: 1px solid #dae5e2;
+  border-radius: 16px;
+  padding: 8px 22px;
+  margin: 20px 0;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin: 18px 0;
+}
+.steps div {
+  color: #61747b;
+  border-top: 4px solid #e3ebed;
+  padding: 12px 0;
+}
+.steps .here {
+  color: #007858;
+  border-color: #04ba8b;
+  font-weight: 700;
+}
+.clock {
+  font: 600 22px monospace;
+  color: #83f4ce;
+}
+.danger {
+  background: #ffefec;
+  color: #a22a19;
+}
+article {
+  overflow-wrap: anywhere;
+}
+article b:first-child {
+  margin-left: 0;
+}
+code {
+  user-select: all;
+}
+summary {
+  cursor: pointer;
+  color: #007858;
+  margin-bottom: 16px;
+}
+details label {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+}
+details input {
+  min-width: 0;
+  margin: 0;
+}
+form {
+  width: min(510px, 94vw);
+}
+@media (max-width: 690px) {
+  .steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .toolbar {
+    gap: 4px;
+  }
+  .toolbar button {
+    padding: 10px;
+  }
+  section {
+    margin: 12px 0;
+  }
+  article {
+    padding: 14px;
+  }
+}

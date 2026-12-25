@@ -22,6 +22,8 @@ with db() as c:
     c.executescript("""
 
     begin immediate;
+    create table if not exists schedules(event integer primary key, start integer, freeze integer, finish integer);
+    create table if not exists notices(id integer primary key,event integer,body text,at text default current_timestamp);
     create table if not exists events(id integer primary key, title text unique, description text, phase text, cutoff integer, owner text);
     create table if not exists squads(event integer,name text,token text unique,primary key(event,name));
     create table if not exists members(event integer,login text,name text,primary key(event,login));
