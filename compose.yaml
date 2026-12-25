@@ -1,0 +1,11 @@
+services:
+  cyberrange:
+    build: .
+    ports:
+      - "127.0.0.1:8765:8000"
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+    volumes:
+      - game:/data
+volumes:
+  game:
