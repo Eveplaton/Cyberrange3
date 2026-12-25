@@ -29,6 +29,7 @@ export type Game = Pick<Summary, "id" | "title" | "description" | "phase"> & {
   options: string[];
   roster: [string, string][];
   me: string | null;
+  trend: [string, number, string][];
   ranks: [string, number][];
   done: number[];
   tasks: [string, string, number, string, string, number][];

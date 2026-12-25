@@ -1,11 +1,15 @@
+import "@fontsource-variable/inter/index.css";
+import "@fontsource-variable/space-grotesk/index.css";
+import { Home, Brand, Desk } from "./Portal";
 import { Schedule, phases, effects } from "./Flow";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { Layers, CircleUserRound } from "lucide-react";
+import { CircleUserRound } from "lucide-react";
 import { api, type Access, type Summary, type Game } from "./api";
-import { Users, AccountFields } from "./Users";
+import { AccountFields } from "./Users";
 import { Lobby, Arena } from "./Events";
 import "./style.css";
+import "./mint.css";
 
 const accounts: Record<string, string> = {
   登录: "login",
@@ -31,6 +35,8 @@ const actions: Record<string, string> = {
 };
 function currentPage() {
   const hash = location.hash;
+  if (hash === "#/events") return -2;
+  if (hash === "#/mine") return -3;
   if (hash === "#/users") return -1;
   const id = hash.match(/^#\/events\/(\d{1,12})$/);
   return id ? Number(id[1]) : 0;
@@ -46,7 +52,16 @@ function App() {
     [offline, fail] = useState(false),
     [busy, lock] = useState(false);
   function go(id: number) {
-    location.hash = id > 0 ? "/events/" + id : id === -1 ? "/users" : "/";
+    location.hash =
+      id > 0
+        ? "/events/" + id
+        : id === -3
+          ? "/mine"
+          : id === -2
+            ? "/events"
+            : id === -1
+              ? "/users"
+              : "/";
     setPage(id);
   }
   useEffect(() => {
@@ -164,7 +179,7 @@ function App() {
         {offline ? "连接失败，请检查 8000 端口的后端服务" : "正在加载…"}
       </main>
     );
-  const manage = s.rights[0] || s.rights[1];
+  const manage = s.rights.some(Boolean) || list.some((x) => x.judge);
   const task = g?.tasks.find((q) => q[5] === Number(target));
   const readonly =
     modal === "提示" ||
@@ -177,18 +192,28 @@ function App() {
     <>
       <header>
         <nav>
-          <strong>
-            <Layers /> Cyberrange
-          </strong>
-          <button className={page >= 0 ? "active" : ""} onClick={() => go(0)}>
+          <Brand />
+          <button className={page === 0 ? "active" : ""} onClick={() => go(0)}>
+            首页
+          </button>
+          <button
+            className={page === -2 || page > 0 ? "active" : ""}
+            onClick={() => go(-2)}
+          >
             比赛大厅
+          </button>
+          <button
+            className={page === -3 ? "active" : ""}
+            onClick={() => (s.user ? go(-3) : open("登录"))}
+          >
+            我的比赛
           </button>
           {manage && (
             <button
               className={page === -1 ? "active" : ""}
               onClick={() => go(-1)}
             >
-              权限后台
+              管理工作台
             </button>
           )}
           <button
@@ -202,32 +227,38 @@ function App() {
       </header>
       <main>
         {offline && <p>连接中断，显示上次同步的数据</p>}
-        {page === -1 && manage ? (
-          <>
-            {s.rights[2] && (
-              <button className="green" onClick={() => open("创建赛事")}>
-                ＋ 创建赛事
-              </button>
-            )}
-            <Users s={s} open={open} />
-          </>
+        {page === 0 ? (
+          <Home s={s} go={go} list={list} open={open} />
+        ) : page === -1 && manage ? (
+          <Desk s={s} list={list} go={go} open={open} />
         ) : page > 0 ? (
           g?.id === page ? (
             <Arena
               key={page + ":" + s.user + ":" + g.judge}
               g={g}
               open={open}
-              back={() => go(0)}
+              back={() => go(-2)}
             />
           ) : (
             "正在加载赛事…"
           )
         ) : (
-          <Lobby list={list} enter={go} canCreate={s.rights[2]} open={open} />
+          <Lobby
+            key={page}
+            mine={page === -3}
+            list={page === -3 ? list.filter((x) => x.team) : list}
+            enter={go}
+            canCreate={s.rights[2]}
+            open={open}
+          />
         )}
       </main>
+      <footer>
+        <Brand />
+        <small>CYBERRANGE　 /　 校园网络安全竞赛平台</small>
+      </footer>
       {modal && (
-        <div className="shade">
+        <div className={modal === "题目" ? "shade drawer" : "shade"}>
           <form key={modal} onSubmit={submit} role="dialog">
             <button
               type="button"
@@ -237,6 +268,17 @@ function App() {
             >
               ×
             </button>
+            {["登录", "注册"].includes(modal) && (
+              <div className="authArt">
+                <img src="/crystal.png" alt="" />
+                <Brand />
+              </div>
+            )}
+            {modal === "题目" && (
+              <span>
+                {task?.[0]} <b>{task?.[2]} pts</b>
+              </span>
+            )}
             <h2>{modal === "题目" ? task?.[1] : modal}</h2>
             {accounts[modal] ? (
               <AccountFields action={modal} target={target} s={s} open={open} />

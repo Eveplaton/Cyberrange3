@@ -89,6 +89,7 @@ def test_flow():
         phase("封榜中")
         submit(b, 1, "3")
         assert score() == 100
+        assert [row[1] for row in a.get("/api/events/1").json()["trend"]] == [100]
         phase("已结束")
         assert score() == 250 and not submit(a, 2, "89").is_success
         phase("复现中")
@@ -101,6 +102,7 @@ def test_flow():
         assert a.post(path + "/submit", json={"task": 1, "value": "120"}).is_success
         assert a.get(path).json()["ranks"] == [["Test", 200]]
         assert score() == 250
+        assert [row[1] for row in a.get("/api/events/1").json()["trend"]] == [100, 150]
         assert post(a, "logout").is_success
         assert not a.get("/api/access").json()["user"]
         from unittest.mock import patch

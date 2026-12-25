@@ -148,6 +148,11 @@ def detail(eid: int, r: Request):
             roster=roster,
             me=me,
             ranks=ranks,
+            trend=c.execute(
+                """select name,points,at from scores where event=? and points>0
+                and practice=0 and (? is null or id<=?) order by id""",
+                (eid, cut, cut),
+            ).fetchall(),
             done=done,
             history=history,
             options=[]

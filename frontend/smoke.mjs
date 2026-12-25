@@ -55,6 +55,27 @@ try {
   page.on("pageerror", console.error);
   page.setDefaultTimeout(8000);
   await page.goto("http://127.0.0.1:15173");
+  if (process.env.PREVIEW) {
+    await page.setViewportSize({ width: 1440, height: 930 });
+    await page.locator(".hero").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(2000);
+    await page.screenshot({
+      path: process.env.PREVIEW + "/Cyberrange.png",
+      fullPage: true,
+    });
+    const phone = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    await phone.goto("http://127.0.0.1:15173");
+    await phone.locator(".hero").waitFor();
+    await phone.waitForTimeout(900);
+    await phone.screenshot({
+      path: process.env.PREVIEW + "/Mobile.png",
+      fullPage: true,
+    });
+    await phone.close();
+  }
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
   const field = (name, value) =>
@@ -87,7 +108,15 @@ try {
   await click("发布并开放报名");
   await click("确认");
   await click("×");
-  await click("权限后台");
+  await click("管理工作台");
+  if (process.env.PREVIEW) {
+    await page.waitForTimeout(500);
+    await page.screenshot({
+      path: process.env.PREVIEW + "/Desk.png",
+      fullPage: true,
+    });
+  }
+  await click("账号与权限");
   await click("＋ 新建账号");
   await credentials("alice");
   await click("确认");
@@ -148,7 +177,16 @@ try {
   await phase("冻结公开榜");
   await phase("结束并结算");
   await click("积分榜");
-  await page.getByText("250 pts").waitFor();
+  await page.locator(".podium").getByText("250 pts").waitFor();
+  await page.locator("article").getByText("250 pts").waitFor();
+  await page.locator(".chart").waitFor();
+  if (process.env.PREVIEW) {
+    await page.waitForTimeout(600);
+    await page.screenshot({
+      path: process.env.PREVIEW + "/Board.png",
+      fullPage: true,
+    });
+  }
   const file = page.waitForEvent("download");
   await click("导出最终成绩 CSV");
   await file;

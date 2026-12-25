@@ -1,13 +1,16 @@
+import { Listing, Board } from "./Portal";
 import { Controls, Timer, date, exportRanks } from "./Flow";
 import { useState } from "react";
-import { ArrowUpRight, Check, Shield } from "lucide-react";
+import { Check, Shield } from "lucide-react";
 import type { Game, Summary, Open } from "./api";
 export function Lobby({
+  mine,
   list,
   enter,
   canCreate,
   open,
 }: {
+  mine: boolean;
   list: Summary[];
   enter: (id: number) => void;
   canCreate: boolean;
@@ -27,12 +30,12 @@ export function Lobby({
     <>
       <section>
         <small>CYBERRANGE　 /　 COMPETITIONS</small>
-        <h1>比赛大厅</h1>
+        <h1>{mine ? "我的比赛" : "比赛大厅"}</h1>
         <p>
           共 {list.length} 场比赛　 ·　 已参加{" "}
           {list.filter((x) => x.team).length} 场
         </p>
-        {canCreate && (
+        {canCreate && !mine && (
           <button className="green" onClick={() => open("创建赛事")}>
             ＋ 创建赛事
           </button>
@@ -64,27 +67,7 @@ export function Lobby({
           onChange={(e) => set(e.target.value)}
         />
       </div>
-      <div className="grid">
-        {filtered.map((x) => (
-          <button key={x.id} className="card" onClick={() => enter(x.id)}>
-            <span>
-              赛事 #{x.id}
-              <b>{x.phase}</b>
-            </span>
-            <h3>{x.title}</h3>
-            <small>
-              {x.start ? date(x.start) + " – " + date(x.finish) : "手动赛程"}　
-              {x.judge ? "管理权限" : ""}
-            </small>
-            <p>{x.description || "团队赛 · 校园实训"}</p>
-            <span>
-              {x.count} 支队伍　{x.team ? "我的队伍 · " + x.team : "进入赛事"}
-              <ArrowUpRight />
-            </span>
-          </button>
-        ))}
-      </div>
-      {!filtered.length && "未找到匹配的比赛"}
+      <Listing items={filtered} go={enter} />
     </>
   );
 }
@@ -112,7 +95,8 @@ export function Arena({
         <h1>{g.title}</h1>
         {g.description && <p>{g.description}</p>}
         <p>
-          {g.phase}　·　{g.ranks.length} 支队伍　·　{g.me || "未报名"}
+          {g.phase}　·　{g.ranks.length} 支队伍　·　
+          {g.judge ? "赛事管理" : g.me || "未报名"}
         </p>
         <Timer g={g} />
         <p>
@@ -137,6 +121,23 @@ export function Arena({
           </button>
         )}
       </section>
+      {g.me && (
+        <div className="numbers compact">
+          {[
+            ["我的积分", g.ranks[rank]?.[1] || 0],
+            ["公开排名", "#" + (rank + 1)],
+            ["完成题目", pre ? "—" : g.done.length + " / " + g.tasks.length],
+            ["队伍成员", g.teammates.length],
+          ].map(([t, n]) => (
+            <div key={t}>
+              <div>
+                <small>{t}</small>
+                <strong key={n}>{n}</strong>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {g.invite && (
         <article>
           队伍邀请码 <code>{g.invite}</code>
@@ -243,7 +244,7 @@ export function Arena({
             .map(([cat, title, points, , , i]) => (
               <button
                 key={i}
-                className="card"
+                className={g.done.includes(i) ? "card solved" : "card"}
                 disabled={
                   !g.judge && !g.me && !["报名中", "比赛中"].includes(g.phase)
                 }
@@ -273,6 +274,7 @@ export function Arena({
       )}
       {tab === "积分榜" && (
         <>
+          <Board g={g} />
           {g.phase === "封榜中" && <p>公开排名已冻结</p>}
           {g.judge && ["已结束", "复现中"].includes(g.phase) && (
             <button className="green" onClick={() => exportRanks(g)}>
