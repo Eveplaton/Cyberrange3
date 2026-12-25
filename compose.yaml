@@ -1,11 +1,18 @@
 services:
-  cyberrange:
-    build: .
-    ports:
-      - "127.0.0.1:8765:8000"
+  api:
+    build:
+      context: .
+      target: api
     environment:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
     volumes:
       - game:/data
+  frontend:
+    build:
+      context: .
+      target: ui
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:8765:80"
 volumes:
   game:

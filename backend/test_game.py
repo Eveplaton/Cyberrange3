@@ -1,0 +1,85 @@
+import os, tempfile
+from fastapi.testclient import TestClient
+
+
+def test_flow():
+    with tempfile.TemporaryDirectory() as d:
+        os.environ["DB"] = d + "/test.db"
+        os.environ["ADMIN_PASSWORD"] = "only-in-test-123"
+        from backend import app
+
+        a, b = TestClient(app.app), TestClient(app.app)
+        root = TestClient(app.app)
+
+        def post(client, op, **kw):
+            path = (
+                "events/1" if op in ["phase", "create", "join", "submit"] else "access"
+            )
+            return client.post(f"/api/{path}/{op}", json=kw)
+
+        def login(client, name):
+            assert post(
+                client, "login", name=name, password="only-in-test-123"
+            ).is_success
+
+        login(root, "admin")
+        assert post(a, "create", value="Test").status_code == 403
+        for client, name in [(a, "alice"), (b, "bob")]:
+            assert post(
+                client, "register", name=name, password="only-in-test-123"
+            ).is_success
+            login(client, name)
+        assert post(a, "phase", value="比赛中").status_code == 403
+        assert post(b, "assign", name="bob", items=["校赛裁判"]).status_code == 403
+        assert post(root, "role", name="TestJudge", items=["event:1"]).is_success
+        assert post(root, "assign", name="alice", items=["TestJudge"]).is_success
+        assert a.get("/api/events/1").json()["judge"]
+        eid = root.post("/api/events", json={"title": "新生赛"}).json()
+        path = f"/api/events/{eid}"
+        assert not a.get(path).json()["judge"]
+        assert a.post(path + "/phase", json={"value": "比赛中"}).status_code == 403
+        assert root.post(path + "/edit", json={"title": "新生赛二"}).is_success
+        assert a.post(path + "/create", json={"value": "Test"}).is_success
+        assert not a.get(path).json()["roster"]
+        assert root.get(path).json()["roster"] == [["Test", "alice"]]
+        assert not a.post("/api/events", json={"title": "另一个赛事"}).is_success
+        assert post(root, "assign", name="alice", items=[]).is_success
+        assert post(a, "phase", value="比赛中").status_code == 403
+        assert post(root, "toggle", name="bob").is_success
+        assert not b.get("/api/access").json()["user"]
+        assert post(root, "toggle", name="bob").is_success
+        login(b, "bob")
+
+        def phase(v):
+            assert post(root, "phase", value=v).is_success
+
+        def submit(client, i, v):
+            return post(client, "submit", task=i, value=v)
+
+        def score():
+            return a.get("/api/events/1").json()["ranks"][0][1]
+
+        assert a.get("/api/events").is_success
+        code = post(a, "create", value="Test").json().split("：")[-1]
+        assert post(b, "join", value=code).is_success
+        assert not submit(a, 0, "00:12").is_success
+        phase("比赛中")
+        submit(a, 0, "00:12")
+        assert not submit(b, 0, "00:12").is_success and score() == 100
+        phase("封榜中")
+        submit(b, 1, "3")
+        assert score() == 100
+        phase("已结束")
+        assert score() == 250 and not submit(a, 2, "89").is_success
+        phase("复现中")
+        assert submit(a, 2, "89").is_success and score() == 250
+        assert a.get(path).json()["ranks"] == [["Test", 0]]
+        assert a.get(path).json()["history"] == []
+        assert not b.post(path + "/join", json={"value": code}).is_success
+        assert post(a, "logout").is_success
+        assert not a.get("/api/access").json()["user"]
+        print("PASS")
+
+
+if __name__ == "__main__":
+    test_flow()

@@ -1,6 +1,10 @@
-node_modules
-dist
-*.db*
+.git
+**/node_modules
+**/dist
+**/*.db*
+**/.env*
+**/*.log
+**/__pycache__
+**/.ruff_cache
 .env
-*.log
-__pycache__
+game.db
