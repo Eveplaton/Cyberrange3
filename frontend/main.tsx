@@ -18,6 +18,9 @@ const accounts: Record<string, string> = {
 };
 const actions: Record<string, string> = {
   切换阶段: "phase",
+  新建题目: "add-question",
+  编辑题目: "edit-question",
+  删除题目: "delete-question",
   编辑赛事: "edit",
   创建队伍: "create",
   加入队伍: "join",
@@ -116,11 +119,12 @@ function App() {
       </main>
     );
   const manage = s.rights[0] || s.rights[1];
-  const task = g?.tasks[Number(target)];
+  const task = g?.tasks.find((q) => q[5] === Number(target));
   const readonly =
     modal === "提示" ||
     (modal === "题目" &&
       (!g ||
+        !g.me ||
         g.done.includes(Number(target)) ||
         !["比赛中", "封榜中", "复现中"].includes(g.phase)));
   return (
@@ -153,7 +157,14 @@ function App() {
       <main>
         {offline && <p>连接中断，显示上次同步的数据</p>}
         {page === -1 && manage ? (
-          <Users s={s} open={open} />
+          <>
+            {s.rights[2] && (
+              <button className="green" onClick={() => open("创建赛事")}>
+                ＋ 创建赛事
+              </button>
+            )}
+            <Users s={s} open={open} />
+          </>
         ) : page > 0 ? (
           g?.id === page ? (
             <Arena key={page} g={g} open={open} back={() => go(0)} />
@@ -194,6 +205,60 @@ function App() {
                   placeholder="赛事简介（选填）"
                 />
               </>
+            ) : modal === "删除题目" ? (
+              <p>确认从本场比赛删除「{task?.[1]}」？</p>
+            ) : modal === "新建题目" || modal === "编辑题目" ? (
+              <>
+                <input
+                  name="title"
+                  required
+                  placeholder="题目名称"
+                  maxLength={100}
+                  defaultValue={target ? task?.[1] : ""}
+                />
+                <input
+                  name="category"
+                  required
+                  placeholder="分类，例如日志分析"
+                  maxLength={32}
+                  defaultValue={target ? task?.[0] : ""}
+                />
+                <label>
+                  分值
+                  <input
+                    type="number"
+                    min={1}
+                    max={10000}
+                    name="points"
+                    required
+                    defaultValue={target ? task?.[2] : 100}
+                  />
+                </label>
+                <textarea
+                  name="prompt"
+                  required
+                  maxLength={5000}
+                  placeholder="题目描述和作答要求"
+                  defaultValue={target ? task?.[3] : ""}
+                />
+                <textarea
+                  name="sample"
+                  maxLength={5000}
+                  placeholder="示例或材料（选填）"
+                  defaultValue={target ? task?.[4] : ""}
+                />
+                <input
+                  name="answer"
+                  required={!target}
+                  maxLength={512}
+                  autoComplete="off"
+                  placeholder={
+                    target
+                      ? "新答案（留空保留原答案）"
+                      : "标准答案（区分大小写）"
+                  }
+                />
+              </>
             ) : modal === "移出名单" ? (
               <p>确认将 {target} 移出本场比赛？</p>
             ) : modal === "切换阶段" ? (
@@ -207,7 +272,9 @@ function App() {
               </>
             ) : modal === "题目" && task ? (
               <>
-                {task[3] || "开赛后解锁题目"}
+                <div style={{ whiteSpace: "pre-wrap" }}>
+                  {task[3] || "开赛后解锁题目"}
+                </div>
                 {task[4] && <pre>{task[4]}</pre>}
                 {!readonly && (
                   <input name="value" required placeholder="输入答案" />

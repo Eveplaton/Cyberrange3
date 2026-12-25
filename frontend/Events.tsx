@@ -98,15 +98,30 @@ export function Arena({
           ),
         )}
       </div>
+      {(tab === "赛题" || tab === "赛事管理") && g.judge && (
+        <div className="toolbar">
+          <h2>题目管理 · {g.tasks.length}</h2>
+          {g.phase === "报名中" ? (
+            <button className="green" onClick={() => open("新建题目")}>
+              ＋ 新建题目
+            </button>
+          ) : (
+            <small>开赛后题目已锁定</small>
+          )}
+        </div>
+      )}
+      {tab === "赛题" && !g.tasks.length && <p>本场暂无题目</p>}
       {tab === "赛题" && (
         <div className="grid">
-          {g.tasks.map(([cat, title, points], i) => (
+          {g.tasks.map(([cat, title, points, , , i]) => (
             <button
               key={i}
               className="card"
-              disabled={!g.me && !["报名中", "比赛中"].includes(g.phase)}
+              disabled={
+                !g.judge && !g.me && !["报名中", "比赛中"].includes(g.phase)
+              }
               onClick={() =>
-                g.me ? open("题目", String(i)) : open("创建队伍")
+                g.me || g.judge ? open("题目", String(i)) : open("创建队伍")
               }
             >
               <span>
@@ -146,7 +161,7 @@ export function Arena({
         <>
           {g.history.map(([i, n, p, time], k) => (
             <article key={k}>
-              {g.tasks[i][1]}　{time} UTC
+              {g.tasks.find((q) => q[5] === i)?.[1]}　{time} UTC
               <b>{n ? (p ? "练习完成" : "+" + n) : "未通过"}</b>
             </article>
           ))}
@@ -163,6 +178,23 @@ export function Arena({
               </button>
             )}
           </div>
+          {g.tasks.map(([category, title, points, , , id]) => (
+            <article key={id}>
+              <button onClick={() => open("题目", String(id))}>{title}</button>
+              <small>{category}</small>
+              <b>{points} pts</b>
+              {g.phase === "报名中" && (
+                <>
+                  <button onClick={() => open("编辑题目", String(id))}>
+                    编辑
+                  </button>
+                  <button onClick={() => open("删除题目", String(id))}>
+                    删除
+                  </button>
+                </>
+              )}
+            </article>
+          ))}
           <h2>报名名单 · {g.roster.length} 人</h2>
           {g.roster.map(([team, user]) => (
             <article key={user}>

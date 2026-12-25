@@ -37,6 +37,21 @@ def test_flow():
         eid = root.post("/api/events", json={"title": "新生赛"}).json()
         path = f"/api/events/{eid}"
         assert not a.get(path).json()["judge"]
+        assert not root.get(path).json()["tasks"]
+        assert not root.post(path + "/phase", json={"value": "比赛中"}).is_success
+        question = dict(
+            title="时间计算", category="运维", prompt="时长？", answer="120", points=150
+        )
+        assert a.post(path + "/add-question", json=question).status_code == 403
+        assert root.post(path + "/add-question", json=question).is_success
+        assert root.post(path + "/delete-question", json={"task": 0}).is_success
+        assert root.post(path + "/add-question", json=question).is_success
+        assert root.post(
+            path + "/edit-question",
+            json={**question, "answer": "", "points": 200, "task": 1},
+        ).is_success
+        assert "120" not in str(root.get(path).json()["tasks"])
+        assert "时长" not in str(a.get(path).json()["tasks"])
         assert a.post(path + "/phase", json={"value": "比赛中"}).status_code == 403
         assert root.post(path + "/edit", json={"title": "新生赛二"}).is_success
         assert a.post(path + "/create", json={"value": "Test"}).is_success
@@ -76,6 +91,11 @@ def test_flow():
         assert a.get(path).json()["ranks"] == [["Test", 0]]
         assert a.get(path).json()["history"] == []
         assert not b.post(path + "/join", json={"value": code}).is_success
+        assert root.post(path + "/phase", json={"value": "比赛中"}).is_success
+        assert not root.post(path + "/delete-question", json={"task": 1}).is_success
+        assert a.post(path + "/submit", json={"task": 1, "value": "120"}).is_success
+        assert a.get(path).json()["ranks"] == [["Test", 200]]
+        assert score() == 250
         assert post(a, "logout").is_success
         assert not a.get("/api/access").json()["user"]
         print("PASS")

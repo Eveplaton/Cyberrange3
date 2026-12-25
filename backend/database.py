@@ -67,6 +67,22 @@ with db() as c:
             c.execute("insert into grants values(?,?)", (role, perm))
             c.execute("insert into roles values('admin',?)", (role,))
 
+    # Seed only events that existed before per-event questions were introduced.
+    if not c.execute(
+        "select 1 from sqlite_master where type='table' and name='questions'"
+    ).fetchone():
+        from .tasks import tasks
+
+        c.execute("""create table questions(
+            event integer, id integer, category text, title text, points integer,
+            prompt text, sample text, answer text, deleted integer default 0,
+            primary key(event,id))""")
+        for (eid,) in c.execute("select id from events").fetchall():
+            c.executemany(
+                "insert into questions values(?,?,?,?,?,?,?,?,0)",
+                [(eid, i, *row) for i, row in enumerate(tasks)],
+            )
+
 
 def labels(c):
     result = {p: p for p in permissions}

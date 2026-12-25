@@ -1,7 +1,7 @@
 import re, secrets
 from fastapi import APIRouter, Request, HTTPException
 from .database import db, identity, require, check
-from .tasks import tasks
+from .questions import questions, manage
 
 router = APIRouter()
 transitions = {
@@ -111,7 +111,7 @@ def detail(eid: int, r: Request):
             done=done,
             history=history,
             options=transitions[phase],
-            tasks=[t[:5] if me and phase != "报名中" else t[:3] for t in tasks],
+            tasks=questions(c, eid, judge or (me and phase != "报名中")),
         )
 
 
@@ -147,7 +147,7 @@ def change(eid: int, op: str, data: dict, r: Request):
         if op == "submit":
             check(me and phase in ("比赛中", "封榜中", "复现中"), "当前无法答题")
             i = data.get("task")
-            check(type(i) == int and 0 <= i < len(tasks) and value, "请检查题目和答案")
+            check(type(i) == int and 0 <= i < 2**63 and value, "请检查题目和答案")
             check(
                 not c.execute(
                     "select 1 from scores where event=? and name=? and task=? and points>0",
@@ -155,7 +155,12 @@ def change(eid: int, op: str, data: dict, r: Request):
                 ).fetchone(),
                 "本队已完成",
             )
-            score = tasks[i][2] if value == tasks[i][-1] else 0
+            question = c.execute(
+                "select points,answer from questions where event=? and id=? and deleted=0",
+                (eid, i),
+            ).fetchone()
+            check(question, "题目不存在")
+            score = question[0] if value == question[1] else 0
             c.execute(
                 "insert into scores(event,name,task,points,practice) values(?,?,?,?,?)",
                 (eid, me, i, score, int(phase == "复现中")),
@@ -166,6 +171,9 @@ def change(eid: int, op: str, data: dict, r: Request):
                 else "答案有误，请重试"
             )
         require(judge)
+        if op in ("add-question", "edit-question", "delete-question"):
+            check(phase == "报名中", "开赛后题目已锁定")
+            return manage(c, eid, op, data, user)
         if op == "edit":
             title, desc = metadata(data, c, eid)
             c.execute(
@@ -185,6 +193,13 @@ def change(eid: int, op: str, data: dict, r: Request):
             )
         else:
             check(op == "phase" and value in transitions[phase], "无效状态变更")
+            if value == "比赛中":
+                check(
+                    c.execute(
+                        "select 1 from questions where event=? and deleted=0", (eid,)
+                    ).fetchone(),
+                    "请先创建至少一道题目",
+                )
             cutoff = (
                 c.execute(
                     "select coalesce(max(id),0) from scores where event=?", (eid,)
