@@ -93,7 +93,7 @@ export function Arena({
     g.judge ? "赛事管理" : g.phase === "已结束" ? "积分榜" : "赛题",
   );
   const [category, choose] = useState("全部");
-  const [copied, copy] = useState(false);
+
   const pre = ["草稿", "报名中"].includes(g.phase);
   const rank = g.ranks.findIndex((x) => x[0] === g.me);
   return (
@@ -147,24 +147,6 @@ export function Arena({
             </div>
           ))}
         </div>
-      )}
-      {g.rule.mode === "team" && g.invite && (
-        <article>
-          队伍邀请码 <code>{g.invite}</code>
-          <button
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(g.invite!);
-                copy(true);
-                setTimeout(() => copy(false), 2000);
-              } catch {
-                window.prompt("复制邀请码", g.invite!);
-              }
-            }}
-          >
-            {copied ? "已复制" : "复制邀请码"}
-          </button>
-        </article>
       )}
       {g.notices.length > 0 && (
         <article>

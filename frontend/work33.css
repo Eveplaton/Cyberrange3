@@ -1,0 +1,209 @@
+.invites33 {
+  padding: 16px 0;
+  max-height: 430px;
+  overflow: auto;
+}
+.invite33,
+.bar33,
+.menu33 > div > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.invite33 {
+  border-bottom: 1px solid #87998433;
+  padding: 7px 0;
+  font-size: 13px;
+}
+.invite33 code {
+  letter-spacing: 1px;
+  font-size: 14px;
+  min-width: 160px;
+}
+.invite33 span {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+.invites33 details {
+  margin-top: 16px;
+}
+.grid33 {
+  display: grid;
+  grid-template-columns: 235px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.tb33 h1 {
+  margin: 12px 0 24px;
+  font-size: 36px;
+}
+.tb33 .panel {
+  margin: 0;
+  border-radius: 20px;
+  padding: 22px;
+  min-width: 0;
+}
+.menu33 {
+  position: sticky;
+  top: 94px;
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+}
+.menu33 h4 {
+  margin: 16px 0 6px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.menu33 > div > div {
+  border-radius: 12px;
+  gap: 0;
+}
+.menu33 button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+}
+.tb33 button {
+  font-size: 13px;
+  padding: 9px 10px;
+}
+.tb33 input,
+.tb33 textarea,
+.tb33 select {
+  margin: 0;
+  font-size: 14px;
+}
+.tb33 select {
+  width: auto;
+}
+.tb33 textarea {
+  resize: vertical;
+  width: 100%;
+  font:
+    14px/1.65 Consolas,
+    monospace;
+  border-radius: 12px;
+  padding: 12px;
+}
+.tb33 label {
+  font-size: 13px;
+}
+.tb33 input[type="checkbox"] {
+  width: auto;
+  vertical-align: middle;
+}
+.bar33 {
+  margin: 9px 0;
+}
+.bar33 > strong,
+.bar33 > label:first-child,
+.bar33 > button:first-child {
+  margin-right: auto;
+}
+.bar33 strong {
+  font-size: 18px;
+  width: auto;
+}
+.stage33 {
+  border: 1px solid #98acac55;
+  border-radius: 14px;
+  padding: 8px 15px 16px;
+  margin: 12px 0;
+}
+.stage33 small {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.stage33 pre {
+  max-height: 120px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.quick33 {
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: #f7faf9;
+  box-shadow: -10px 0 60px #0003;
+  overflow: auto;
+  overscroll-behavior: contain;
+  width: min(540px, 100%);
+  z-index: 1000;
+  padding: 16px;
+}
+.quick33 .grid33 {
+  display: block;
+  margin-top: 14px;
+}
+[data-theme="dark"] .quick33 {
+  background: #0a0a0c;
+}
+[data-theme="dark"] .menu33 .active {
+  background: #303b21;
+  color: var(--lime);
+}
+[data-theme="dark"] .tb33 textarea {
+  color: var(--text);
+  background: #101013;
+}
+@media (min-width: 761px) and (max-width: 1260px) {
+  header nav {
+    gap: 2px;
+    width: 96%;
+  }
+  header nav .brand {
+    margin-right: auto;
+  }
+  header nav button {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+  header nav button.theme-toggle span {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 860px) {
+  header nav .brand {
+    font-size: 17px;
+  }
+  header nav button {
+    padding-inline: 4px;
+  }
+  header nav button.right {
+    max-width: 100px;
+  }
+}
+@media (max-width: 760px) {
+  .grid33 {
+    display: block;
+  }
+  .tb33 .panel {
+    padding: 14px;
+  }
+  .tb33 .menu33 {
+    position: static;
+    max-height: 180px;
+    margin-bottom: 12px;
+  }
+  .menu33 > div > div {
+    display: inline-flex;
+  }
+  header nav button:not(.right, .theme-toggle) {
+    font-size: 12px;
+    padding: 8px 4px;
+  }
+  .bar33 {
+    gap: 3px;
+  }
+  .tb33 button {
+    padding: 8px 6px;
+  }
+}
+@media (max-width: 385px) {
+  header nav button:not(.right, .theme-toggle) {
+    font-size: 11px;
+    padding-inline: 2px;
+  }
+}

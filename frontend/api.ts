@@ -16,6 +16,7 @@ export type Summary = {
   judge: boolean;
   mode: "team" | "solo";
   count: number;
+  tools: boolean;
   team: string | null;
 };
 export type Game = Pick<Summary, "id" | "title" | "description" | "phase"> & {
@@ -29,6 +30,8 @@ export type Game = Pick<Summary, "id" | "title" | "description" | "phase"> & {
     late: number;
     manual: number;
     hours: number;
+    inviteHours: number;
+    tools: boolean;
     until_at: number | null;
     ended: number | null;
     legacy: number;
@@ -60,7 +63,13 @@ export type Game = Pick<Summary, "id" | "title" | "description" | "phase"> & {
   start: number | null;
   freeze: number | null;
   finish: number | null;
-  invite: string | null;
+  invites: {
+    id: number;
+    code: string;
+    user: string | null;
+    state: string;
+    expires: number;
+  }[];
   teammates: string[];
   notices: [string, string][];
   options: string[];

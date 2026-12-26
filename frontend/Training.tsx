@@ -1,3 +1,4 @@
+import { QuickTools } from "./QuickTools";
 import { useEffect, useState, useRef } from "react";
 import {
   Box,
@@ -447,6 +448,7 @@ function DetailView({
               P{q.id}　/　{q.category}　·　{q.difficulty}
             </div>
             <h2>{q.title}</h2>
+            <QuickTools />
             <Preview text={d.prompt} />
             {d.sample && (
               <details>

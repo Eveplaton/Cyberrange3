@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { api, localTime, type Game, type ArenaProps, type Open } from "./api";
 
 export function Rules({ g }: { g?: Game }) {
@@ -84,10 +84,35 @@ export function Rules({ g }: { g?: Game }) {
           defaultValue={rule?.until_at ? localTime(rule.until_at) : ""}
         />
       </label>
-      <label className="wide">
-        <input type="checkbox" name="late" defaultChecked={!!rule?.late} />
-        允许开赛后报名，最晚到封榜前
+      {!solo && (
+        <label>
+          队伍码有效期（小时）
+          <input
+            type="number"
+            name="inviteHours"
+            min={1}
+            max={168}
+            defaultValue={rule?.inviteHours ?? 24}
+            required
+          />
+        </label>
+      )}
+      <label>
+        比赛期间工具箱
+        <select
+          name="tools"
+          defaultValue={rule?.tools === false ? "off" : "on"}
+        >
+          <option value="on">提供内置工具</option>
+          <option value="off">隐藏内置工具</option>
+        </select>
       </label>
+      {solo && (
+        <label className="wide">
+          <input type="checkbox" name="late" defaultChecked={!!rule?.late} />
+          允许开赛后报名，最晚到封榜前
+        </label>
+      )}
     </fieldset>
   );
 }
@@ -152,9 +177,7 @@ export function Registration({
     const review = ["比赛中", "报名中"].includes(g.phase);
     return (
       <div className="panel entry">
-        {!!g.rule.legacy && (
-          <small>旧版赛事 · 报名自动通过，报名期间可继续邀请队员</small>
-        )}
+        {!!g.rule.legacy && <small>旧版赛事 · 确认名单后请提交报名</small>}
         <div className="toolbar">
           <h2>
             报名审核 · {g.roster.length} / {g.rule.capacity} 人
@@ -250,9 +273,10 @@ export function Registration({
               {t.people.map((u) => (
                 <span key={u}>
                   {u}
-                  {g.phase === "报名中" && (
-                    <button onClick={() => open("移出名单", u)}>移除</button>
-                  )}
+                  {g.phase === "报名中" &&
+                    ["待提交", "已驳回"].includes(t.status) && (
+                      <button onClick={() => open("移出名单", u)}>移除</button>
+                    )}
                 </span>
               ))}
             </details>
@@ -293,6 +317,15 @@ export function Registration({
               </small>
             )}
           </div>
+          {!solo && g.captain && (
+            <Invitations
+              key={g.id}
+              g={g}
+              editable={!!editable && g.canRegister}
+              change={change}
+              busy={busy}
+            />
+          )}
           {mine.note && <p>驳回原因 · {mine.note}</p>}
           {g.canRegister && (
             <div className="toolbar">
@@ -330,19 +363,16 @@ export function Registration({
                   {solo ? "取消报名" : "退出队伍"}
                 </button>
               )}
-              {!g.rule.legacy &&
-                !editable &&
-                g.captain &&
-                g.phase === "报名中" && (
-                  <button
-                    onClick={() =>
-                      confirm("撤回后需要重新提交报名，确认撤回？") &&
-                      change("withdraw")
-                    }
-                  >
-                    撤回报名
-                  </button>
-                )}
+              {!editable && g.captain && g.phase === "报名中" && (
+                <button
+                  onClick={() =>
+                    confirm("撤回后需要重新提交报名，确认撤回？") &&
+                    change("withdraw")
+                  }
+                >
+                  撤回报名
+                </button>
+              )}
             </div>
           )}
         </>
@@ -360,6 +390,155 @@ export function Registration({
         <p>报名已截止</p>
       )}
       {status}
+    </div>
+  );
+}
+
+function Invitations({
+  g,
+  change,
+  busy,
+  editable,
+}: {
+  g: Game;
+  change: (op: string, v?: string) => Promise<void>;
+  busy: boolean;
+  editable: boolean;
+}) {
+  const [now, tick] = useState(g.now),
+    [copied, mark] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    tick(g.now);
+    const timer = setInterval(
+      () => tick(g.now + Math.floor((Date.now() - start) / 1000)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, [g.now]);
+  const grade = (t: number) =>
+    [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60]
+      .map((n) => String(n).padStart(2, "0"))
+      .join(":");
+  const slots =
+    g.rule.maximum -
+    g.teammates.length -
+    g.invites.filter((i) => i.code && i.expires > now).length;
+  return (
+    <div className="invites33">
+      <div className="toolbar">
+        <strong>队伍邀请码</strong>
+        <small>
+          {g.teammates.length} / {g.rule.maximum} 人 · 单次使用 · 最长{" "}
+          {g.rule.inviteHours} 小时
+        </small>
+        {editable && slots > 0 && (
+          <button
+            className="green"
+            disabled={busy}
+            onClick={() => change("issue")}
+          >
+            补发 {slots} 枚
+          </button>
+        )}
+      </div>
+      <small>
+        {editable
+          ? "报名截止、提交名单或开赛时，所有未使用的码失效。"
+          : "名单已锁定，不能再邀请成员。"}
+      </small>
+      {g.invites.map((i) => {
+        const live = !!i.code && i.expires > now && editable;
+        return (
+          <div className="invite33" key={i.id}>
+            <code>{live ? i.code : "邀请 #" + i.id}</code>
+            <span>
+              {live
+                ? grade(i.expires - now)
+                : i.state === "有效"
+                  ? "已过期"
+                  : i.state}{" "}
+              {i.user}
+            </span>
+            {live && (
+              <>
+                <button
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(i.code);
+                      mark(i.id);
+                      setTimeout(() => mark(0), 1800);
+                    } catch {
+                      prompt("复制邀请码", i.code);
+                    }
+                  }}
+                >
+                  {copied === i.id ? "已复制" : "复制"}
+                </button>
+                <button
+                  onClick={async () => {
+                    const url =
+                      location.origin +
+                      location.pathname +
+                      "#/events/" +
+                      g.id +
+                      "/join/" +
+                      i.code;
+                    try {
+                      await navigator.clipboard.writeText(url);
+                      mark(-i.id);
+                      setTimeout(() => mark(0), 1800);
+                    } catch {
+                      prompt("复制邀请链接", url);
+                    }
+                  }}
+                >
+                  {copied === -i.id ? "已复制" : "复制链接"}
+                </button>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    confirm("撤销这枚邀请码？") &&
+                    change("revoke", String(i.id))
+                  }
+                >
+                  撤销
+                </button>
+              </>
+            )}
+          </div>
+        );
+      })}
+      {editable && (
+        <details>
+          <summary>管理队伍</summary>
+          {g.teammates
+            .filter(
+              (n) => n !== g.entries.find((e) => e.name === g.me)?.captain,
+            )
+            .map((n) => (
+              <button
+                key={n}
+                disabled={busy}
+                onClick={() =>
+                  confirm("转让给 " + n + " 并撤销所有未使用邀请码？") &&
+                  change("transfer-captain", n)
+                }
+              >
+                转让给 {n}
+              </button>
+            ))}
+          <button
+            className="danger"
+            disabled={busy}
+            onClick={() =>
+              confirm("确定解散整个队伍？所有队员将退出。") && change("disband")
+            }
+          >
+            解散队伍
+          </button>
+        </details>
+      )}
     </div>
   );
 }

@@ -1,3 +1,7 @@
+import { lazy, Suspense } from "react";
+import "./work33.css";
+import { QuickTools, ToolsLocked } from "./QuickTools";
+const Toolbox = lazy(() => import("./Toolbox"));
 import { Practice, Lab } from "./Training";
 import { Rules } from "./Registrations";
 import { Attach, Files, Preview } from "./Library";
@@ -14,6 +18,7 @@ import { AccountFields } from "./Users";
 import { Lobby, Arena } from "./Events";
 import "./style.css";
 import "./mint.css";
+import { ThemeToggle } from "./ThemeToggle";
 
 const accounts: Record<string, string> = {
   修改密码: "password",
@@ -40,10 +45,13 @@ const actions: Record<string, string> = {
 };
 function currentPage() {
   const hash = location.hash;
+  if (hash === "#/tools") return -5;
   if (hash === "#/practice") return -4;
   if (hash === "#/events") return -2;
   if (hash === "#/mine") return -3;
   if (hash === "#/users") return -1;
+  const join = hash.match(/^#\/events\/(\d{1,12})\/join\/([A-Z2-7-]{14})$/);
+  if (join) return Number(join[1]);
   const id = hash.match(/^#\/events\/(\d{1,12})$/);
   return id ? Number(id[1]) : 0;
 }
@@ -61,15 +69,17 @@ function App() {
     location.hash =
       id > 0
         ? "/events/" + id
-        : id === -4
-          ? "/practice"
-          : id === -3
-            ? "/mine"
-            : id === -2
-              ? "/events"
-              : id === -1
-                ? "/users"
-                : "/";
+        : id === -5
+          ? "/tools"
+          : id === -4
+            ? "/practice"
+            : id === -3
+              ? "/mine"
+              : id === -2
+                ? "/events"
+                : id === -1
+                  ? "/users"
+                  : "/";
     setPage(id);
   }
   useEffect(() => {
@@ -129,7 +139,24 @@ function App() {
       clearInterval(t);
     };
   }, [page]);
+  const [prefill, fill] = useState("");
+  useEffect(() => {
+    const match = location.hash.match(
+      /^#\/events\/(\d{1,12})\/join\/([A-Z2-7-]{14})$/,
+    );
+    if (!match || !s || !g || g.id !== Number(match[1]) || modal) return;
+    if (!s.user) {
+      open("登录");
+      return;
+    }
+    history.replaceState(null, "", "#/events/" + g.id);
+    if (!g.me && !g.judge && g.canRegister && g.rule.mode === "team") {
+      fill(match[2]);
+      open("加入队伍");
+    }
+  }, [s?.user, g, page]);
   function open(action: string, name = "") {
+    if (action !== "加入队伍") fill("");
     choose(name);
     tell("");
     show(action === "创建队伍" && !s?.user ? "登录" : action);
@@ -204,6 +231,9 @@ function App() {
         {offline ? "连接失败，请检查 8000 端口的后端服务" : "正在加载…"}
       </main>
     );
+  const locked = list.some(
+    (e) => e.team && !e.tools && ["比赛中", "封榜中"].includes(e.phase),
+  );
   const manage = s.rights.some(Boolean) || list.some((x) => x.judge);
   const task = g?.tasks.find((q) => q[5] === Number(target));
   const readonly =
@@ -248,6 +278,15 @@ function App() {
               管理工作台
             </button>
           )}
+          {!locked && (
+            <button
+              className={page === -5 ? "active" : ""}
+              onClick={() => go(-5)}
+            >
+              工具箱
+            </button>
+          )}
+          <ThemeToggle />
           <button
             className="right"
             onClick={() => open(s.user ? "退出登录" : "登录", s.user || "")}
@@ -261,8 +300,18 @@ function App() {
         {offline && <p>连接中断，显示上次同步的数据</p>}
         {page === 0 ? (
           <Home s={s} go={go} list={list} open={open} />
+        ) : page === -5 ? (
+          locked ? (
+            <div className="panel">当前参赛规则暂停提供内置工具箱。</div>
+          ) : (
+            <Suspense fallback="工具箱加载中…">
+              <Toolbox />
+            </Suspense>
+          )
         ) : page === -4 ? (
-          <Practice key={s.user} user={s.user} open={open} />
+          <ToolsLocked.Provider value={locked}>
+            <Practice key={s.user} user={s.user} open={open} />
+          </ToolsLocked.Provider>
         ) : page === -1 && manage ? (
           <Desk s={s} list={list} go={go} open={open} />
         ) : page > 0 ? (
@@ -424,6 +473,7 @@ function App() {
               </>
             ) : modal === "题目" && task ? (
               <>
+                {!locked && <QuickTools />}
                 <Preview text={task[3] || "开赛后解锁题目"} />
                 <Files event={g?.id} files={g?.materials[task[5]]} />
                 {task[4] && <pre>{task[4]}</pre>}
@@ -445,6 +495,7 @@ function App() {
                   <input
                     name="value"
                     required
+                    defaultValue={modal === "加入队伍" ? prefill : ""}
                     placeholder={modal === "创建队伍" ? "队名" : "本场队伍码"}
                   />
                   <button

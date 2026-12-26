@@ -12,6 +12,10 @@ ACCESS = {"register", "login", "logout", "add", "toggle", "role", "assign"}
 EVENT = {
     "create",
     "join",
+    "issue",
+    "revoke",
+    "transfer-captain",
+    "disband",
     "solo",
     "apply",
     "withdraw",

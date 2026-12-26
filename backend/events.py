@@ -1,3 +1,4 @@
+from . import invites
 import re, secrets
 from fastapi import APIRouter, Request, HTTPException
 from .database import db, identity, require, check
@@ -64,6 +65,7 @@ def events(r: Request):
                 count=n,
                 mode=mode,
                 team=team,
+                tools=invites.options(c, i)["tools"],
                 start=start,
                 finish=end,
                 judge=user == owner or f"event:{i}" in perms,
@@ -124,13 +126,21 @@ def detail(eid: int, r: Request):
             else []
         )
         start, freeze, finish = timing(c, eid)
-        invite = c.execute(
-            "select token from squads where event=? and name=?", (eid, me)
-        ).fetchone()
         allowed = active(c, eid, me)
         rule = rules(c, eid)
         reg = entries(c, eid, me, judge)
         mine = next((v for v in reg if v["name"] == me), None)
+        codes = (
+            invites.listing(
+                c,
+                eid,
+                me,
+                now,
+                available(rule, phase, now) and mine["status"] in ("待提交", "已驳回"),
+            )
+            if mine and mine["captain"] == user and rule["mode"] == "team" and not judge
+            else []
+        )
         show_tasks = judge or (allowed and phase not in ("报名中", "草稿"))
         from .library import attachments
         from .reports import overview
@@ -169,12 +179,8 @@ def detail(eid: int, r: Request):
             start=start,
             freeze=freeze,
             finish=finish,
-            invite=invite[0]
-            if invite
-            and available(rule, phase, now)
-            and rule["mode"] == "team"
-            and (rule["legacy"] or mine and mine["status"] in ("待提交", "已驳回"))
-            else None,
+            invites=codes,
+            invite=next((i["code"] for i in codes if i["code"]), None),
             teammates=[
                 x[0]
                 for x in c.execute(
@@ -217,6 +223,10 @@ def change(eid: int, op: str, data: dict, r: Request):
         if op in (
             "create",
             "join",
+            "issue",
+            "revoke",
+            "disband",
+            "transfer-captain",
             "solo",
             "apply",
             "withdraw",
@@ -224,7 +234,39 @@ def change(eid: int, op: str, data: dict, r: Request):
             "reject",
             "leave",
         ):
-            return register(c, eid, op, data, user, me, judge, phase, now)
+            if (
+                op == "join"
+                and c.execute(
+                    "select count(*) from audit where actor=? and op='join' and status=400 and at>=datetime('now','-5 minutes')",
+                    (user,),
+                ).fetchone()[0]
+                >= 6
+            ):
+                raise HTTPException(429, "尝试过多，请五分钟后重试")
+            result = register(c, eid, op, data, user, me, judge, phase, now)
+            team = me or next(
+                (
+                    n
+                    for (n,) in c.execute(
+                        "select name from members where event=? and login=?",
+                        (eid, user),
+                    )
+                ),
+                "",
+            )
+            if op in (
+                "create",
+                "join",
+                "leave",
+                "transfer-captain",
+                "disband",
+                "issue",
+                "revoke",
+            ):
+                r.state.audit_target = f"赛事 #{eid} · {team}" + (
+                    " · " + value if op in ("leave", "transfer-captain") else ""
+                )
+            return result
         if op == "submit":
             require(
                 not judge
@@ -304,6 +346,15 @@ def change(eid: int, op: str, data: dict, r: Request):
             ).fetchone()
             check(found, "成员不存在")
             removed = found[0]
+            check(
+                c.execute(
+                    "select status from entries where event=? and name=?",
+                    (eid, removed),
+                ).fetchone()[0]
+                in ("待提交", "已驳回"),
+                "名单已锁定",
+            )
+            invites.revoke(c, eid, removed)
             c.execute(
                 "update squads set token=? where event=? and name=(select name from members where event=? and login=?)",
                 (secrets.token_urlsafe(20), eid, eid, value),
@@ -317,6 +368,10 @@ def change(eid: int, op: str, data: dict, r: Request):
             c.execute(
                 """update entries set captain=(select login from members where event=entries.event and name=entries.name order by rowid limit 1),status='待提交' where event=? and name=?""",
                 (eid, removed),
+            )
+            c.execute(
+                "delete from invites where event=? and team in (select name from entries where event=? and captain is null)",
+                (eid, eid),
             )
             c.execute("delete from entries where event=? and captain is null", (eid,))
             c.execute(

@@ -1,3 +1,4 @@
+import { ThemeToggle } from "./ThemeToggle";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Box, Copy, Undo2, RotateCcw } from "lucide-react";
 import { api } from "./api";
@@ -143,6 +144,7 @@ export function Room({ id }: { id: string }) {
           <Box size={16} /> 实例 #{id}　·　
           {new Date(expires * 1000).toLocaleTimeString()} 到期
         </span>
+        <ThemeToggle />
       </div>
       <div className="playground">
         <div className="room-board">

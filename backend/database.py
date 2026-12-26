@@ -35,6 +35,9 @@ with db() as c:
     create table if not exists challenges(id text primary key,answer text,expires integer);
     create table if not exists denied(ip text primary key,until integer);
 
+    create table if not exists event_options(event integer primary key,ttl integer,tools integer);
+    create table if not exists invites(id integer primary key autoincrement,event integer,team text,nonce text,digest text unique,expires integer,used text,revoked integer default 0);
+    create index if not exists team_codes on invites(event,team);
     create table if not exists rules(event integer primary key,mode text,minimum int,maximum int,capacity int,manual int,late int,until_at int,hours int,ended int,legacy int);
     create table if not exists entries(event int,name text,captain text,status text,note text default '', primary key(event,name));
     create table if not exists decisions(event int,name text,actor text,status text,note text,at int default(unixepoch()));

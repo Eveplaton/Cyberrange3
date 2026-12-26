@@ -1,4 +1,5 @@
 import re, secrets
+from . import invites
 from .database import check, require
 
 
@@ -12,6 +13,14 @@ def number(data, key, default, high=50):
 
 
 def configure_rules(c, eid, data):
+    c.execute(
+        "insert or replace into event_options values(?,?,?)",
+        (
+            eid,
+            number(data, "inviteHours", 24, 168),
+            int(data.get("tools") not in ("off", False)),
+        ),
+    )
     mode = data.get("mode", "team")
     check(mode in ("solo", "team"), "请选择赛制")
     lo, hi = (
@@ -52,10 +61,13 @@ def rules(c, eid):
         (eid,),
     ).fetchone()
     return dict(
-        zip(
-            "mode minimum maximum capacity manual late until_at hours ended legacy".split(),
-            row,
-        )
+        invites.options(c, eid),
+        **dict(
+            zip(
+                "mode minimum maximum capacity manual late until_at hours ended legacy".split(),
+                row,
+            )
+        ),
     )
 
 
@@ -70,7 +82,12 @@ def active(c, eid, name):
 
 def available(rule, phase, now):
     return bool(
-        (phase == "报名中" or phase == "比赛中" and rule["late"])
+        (
+            phase == "报名中"
+            or phase == "比赛中"
+            and rule["late"]
+            and rule["mode"] == "solo"
+        )
         and (not rule["until_at"] or rule["until_at"] > now)
     )
 
@@ -151,18 +168,12 @@ def register(c, eid, op, data, user, me, judge, phase, now):
             < rule["capacity"],
             "赛事人数已满",
         )
-        token = val
         if op == "join":
-            record = c.execute(
-                "select name,status from squads join entries using(event,name) where event=? and token=?",
-                (eid, token),
-            ).fetchone()
-            check(record, "本场队伍码无效")
-            n, state = record
-            check(
-                state in ("待提交", "已驳回") or rule["legacy"],
-                "名单已锁定，请队长撤回报名",
-            )
+            n = invites.consume(c, eid, user, val, now)
+            state = c.execute(
+                "select status from entries where event=? and name=?", (eid, n)
+            ).fetchone()[0]
+            check(state in ("待提交", "已驳回"), "名单已锁定")
             check(
                 c.execute(
                     "select count(*) from members where event=? and name=?", (eid, n)
@@ -184,19 +195,15 @@ def register(c, eid, op, data, user, me, judge, phase, now):
             )
             token = secrets.token_urlsafe(20)
             c.execute("insert into squads values(?,?,?)", (eid, n, token))
-            state = (
-                "已通过"
-                if rule["legacy"]
-                else ("待审核" if rule["manual"] else "已通过")
-                if solo
-                else "待提交"
-            )
+            state = ("待审核" if rule["manual"] else "已通过") if solo else "待提交"
             c.execute(
                 "insert into entries(event,name,captain,status) values(?,?,?,?)",
                 (eid, n, user, state),
             )
         c.execute("insert into members values(?,?,?)", (eid, user, n))
-        return state if solo else "请保存队伍码以邀请队友：" + token
+        if op == "create":
+            invites.issue(c, eid, n, rule, now, True)
+        return state if solo else ("已创建队伍" if op == "create" else "已加入队伍")
     check(me, "尚未报名")
     row = entries(c, eid, me, False)[0]
     captain = row["captain"] == user
@@ -207,6 +214,7 @@ def register(c, eid, op, data, user, me, judge, phase, now):
         check(person != row["captain"] or len(row["people"]) == 1, "请先移除其他队员")
         c.execute("delete from members where event=? and login=?", (eid, person))
         if len(row["people"]) == 1:
+            c.execute("delete from invites where event=? and team=?", (eid, me))
             c.execute("delete from entries where event=? and name=?", (eid, me))
             c.execute("delete from squads where event=? and name=?", (eid, me))
         else:
@@ -216,11 +224,34 @@ def register(c, eid, op, data, user, me, judge, phase, now):
             )
         return "已更新名单"
     require(captain)
+    if op in ("issue", "revoke", "transfer-captain", "disband"):
+        check(not solo and row["status"] in ("待提交", "已驳回"), "名单已锁定")
+        if op == "issue":
+            invites.issue(c, eid, me, rule, now)
+            return "已补齐空余名额的邀请码"
+        if op == "revoke":
+            check(
+                c.execute(
+                    "update invites set revoked=1 where event=? and team=? and id=? and used is null and revoked=0 and expires>?",
+                    (eid, me, val, now),
+                ).rowcount,
+                "邀请码已失效",
+            )
+            return "已撤销"
+        if op == "transfer-captain":
+            check(val in row["people"] and val != user, "请选择队员")
+            invites.revoke(c, eid, me)
+            c.execute(
+                "update entries set captain=? where event=? and name=?", (val, eid, me)
+            )
+            return "已转让，旧邀请码全部失效"
+        c.execute("delete from invites where event=? and team=?", (eid, me))
+        for table in ("members", "entries", "squads"):
+            c.execute(f"delete from {table} where event=? and name=?", (eid, me))
+        return "队伍已解散"
     if op == "withdraw":
         check(
-            not rule["legacy"]
-            and phase == "报名中"
-            and row["status"] in ("待审核", "已通过"),
+            phase == "报名中" and row["status"] in ("待审核", "已通过"),
             "当前无法撤回",
         )
         decide(c, eid, me, user, "待提交")
@@ -229,6 +260,7 @@ def register(c, eid, op, data, user, me, judge, phase, now):
     check(
         rule["minimum"] <= len(row["people"]) <= rule["maximum"], "队伍人数不符合要求"
     )
+    invites.revoke(c, eid, me)
     state = "待审核" if rule["manual"] else "已通过"
     decide(c, eid, me, user, state)
     return state

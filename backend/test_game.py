@@ -87,9 +87,11 @@ def test_flow():
             return a.get("/api/events/1").json()["ranks"][0][1]
 
         assert a.get("/api/events").is_success
-        code = post(a, "create", value="Test").json().split("：")[-1]
+        assert post(a, "create", value="Test").is_success
+        code = a.get("/api/events/1").json()["invite"]
         assert post(b, "join", value=code).is_success
         assert not submit(a, 0, "00:12").is_success
+        assert a.post("/api/events/1/apply", json={}).is_success
         phase("比赛中")
         submit(a, 0, "00:12")
         assert not submit(b, 0, "00:12").is_success and score() == 100

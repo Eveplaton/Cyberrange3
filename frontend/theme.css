@@ -1,0 +1,375 @@
+nav button.theme-toggle,
+.room-nav .theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  border: 1px solid #d2e1db;
+  border-radius: 99px;
+  font-size: 13px;
+  padding: 9px 13px;
+  color: #345b50;
+  white-space: nowrap;
+}
+.theme-toggle span {
+  color: inherit;
+}
+nav .theme-toggle {
+  margin-left: auto;
+}
+nav .theme-toggle + button.right {
+  margin-left: 0;
+  max-width: min(20vw, 210px);
+  overflow: hidden;
+  white-space: nowrap;
+}
+nav .right svg {
+  flex: none;
+}
+@media (max-width: 1150px) {
+  .theme-toggle span {
+    display: none;
+  }
+  nav button.theme-toggle,
+  .room-nav .theme-toggle {
+    padding: 9px;
+  }
+  nav .brand {
+    margin-right: 1vw;
+  }
+  nav {
+    gap: 3px;
+  }
+  nav button {
+    padding-inline: 9px;
+  }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  nav {
+    width: 96%;
+  }
+  nav .brand {
+    font-size: 20px;
+    gap: 3px;
+    margin-right: 0;
+  }
+  nav button {
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+  nav button.right {
+    padding: 10px;
+  }
+}
+@media (max-width: 760px) {
+  nav button.theme-toggle {
+    order: -1;
+    margin-right: 6px;
+  }
+  nav .theme-toggle + button.right {
+    max-width: 32vw;
+    padding: 10px;
+    font-size: 12px;
+  }
+  .room-nav {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+@media (max-width: 400px) {
+  nav .brand {
+    font-size: 18px;
+    gap: 4px;
+  }
+  nav .brand svg {
+    width: 28px;
+  }
+  nav .theme-toggle + button.right svg {
+    display: none;
+  }
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  background: #030304;
+  --lime: #bdf462;
+  --ink: #15190f;
+  --text: #f3f3f5;
+  --muted: #b5b6c0;
+  --panel: #19191c;
+  --raised: #26262a;
+  --line: #38383f;
+  --tint: #303b21;
+  accent-color: var(--lime);
+}
+html[data-theme="dark"] body {
+  color: var(--text);
+  background-color: #030304;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cpath stroke='%23ffffff' stroke-opacity='.065' stroke-width='2' d='M27 32h10M32 27v10'/%3E%3C/svg%3E");
+}
+[data-theme="dark"] * {
+  border-color: var(--line);
+}
+[data-theme="dark"]
+  :is(
+    header,
+    footer,
+    .numbers > div,
+    .problem,
+    .audit-line,
+    .line32,
+    .panel,
+    form,
+    .card,
+    article,
+    .safe32 .card32,
+    .room-side,
+    .room-board,
+    details,
+    fieldset,
+    .steps div,
+    hr,
+    th,
+    td
+  ) {
+  border-color: var(--line);
+  box-shadow: none;
+}
+[data-theme="dark"] header {
+  background: #030304f7;
+}
+[data-theme="dark"]
+  :is(
+    .brand,
+    .intro h1,
+    .safe32,
+    .lab,
+    .train-stats b,
+    .room-board,
+    .room-side,
+    nav button.right
+  ) {
+  color: var(--text);
+}
+[data-theme="dark"] .brand path:first-child {
+  fill: var(--text);
+}
+[data-theme="dark"] .brand path:last-child {
+  fill: var(--lime);
+}
+[data-theme="dark"]
+  :is(
+    span,
+    small,
+    nav button,
+    .intro p,
+    section p,
+    .steps div,
+    .audit p,
+    .audit-line small,
+    .room-side p,
+    .train small,
+    .lab small,
+    .problem.heading,
+    .empty,
+    .safe32 p,
+    .safe32 small,
+    .safe32 .head32,
+    .safe32 .line32 span,
+    .rules label,
+    .fields label,
+    .room-board p
+  ) {
+  color: var(--muted);
+}
+[data-theme="dark"]
+  :is(
+    .kicker,
+    .eyebrow,
+    .cross,
+    strong svg,
+    span:first-child svg,
+    .rowTitle button:not(.green),
+    .steps .here,
+    section small,
+    .clock,
+    summary,
+    legend,
+    .attachments label,
+    a:not(.brand),
+    .problem svg,
+    .room-kicker,
+    .podium > div:first-child span
+  ) {
+  color: var(--lime);
+}
+[data-theme="dark"] .hero:before {
+  background: radial-gradient(ellipse at 73% 48%, #a9eb4924, transparent 47%);
+}
+[data-theme="dark"] .hero:after {
+  background: none;
+}
+[data-theme="dark"] :is(.crystal, .authArt img) {
+  filter: hue-rotate(-56deg) saturate(1.25);
+}
+[data-theme="dark"] .crystal .cross {
+  color: #04c892;
+}
+[data-theme="dark"] .intro em {
+  background: linear-gradient(115deg, #d3ff86, #9ae53d);
+  background-clip: text;
+}
+[data-theme="dark"] :is(.kicker i, .chart i) {
+  background: var(--lime);
+  box-shadow: 0 0 0 5px #bdf46216;
+}
+[data-theme="dark"]
+  :is(
+    section,
+    .practice-head,
+    .room-board,
+    .authArt,
+    .podium > div:first-child
+  ) {
+  background:
+    radial-gradient(ellipse at top right, #bdf46214, transparent 68%),
+    linear-gradient(110deg, #202024, #141417);
+}
+[data-theme="dark"]
+  :is(
+    .numbers,
+    .panel,
+    article,
+    form,
+    .card,
+    .panel.entry,
+    .reports,
+    .library,
+    .latest button,
+    .podium > div,
+    .room-side,
+    .image-list,
+    .safe32 .card32,
+    .safe32 > p,
+    .safe32 .tiles32 .card32
+  ) {
+  background: var(--panel);
+}
+[data-theme="dark"] .desk .safe32 form {
+  background: transparent;
+}
+[data-theme="dark"]
+  :is(
+    .entry article,
+    .library article,
+    .reports article,
+    .problem.heading,
+    .problem:hover,
+    .lab,
+    .heroButtons button:last-child,
+    .card:hover,
+    .latest button:hover,
+    nav button.right,
+    .render-mode,
+    .lab pre,
+    .safe32 .tiles32 .card32:first-child
+  ) {
+  background: var(--raised);
+  color: var(--text);
+  border-color: var(--line);
+}
+[data-theme="dark"] :is(input, select, textarea, pre, .sudoku input) {
+  color: var(--text);
+  background: #101013;
+  border-color: #43434a;
+}
+[data-theme="dark"] .sudoku input {
+  color: var(--lime);
+}
+[data-theme="dark"] .sudoku input:read-only {
+  background: #333338;
+  color: var(--text);
+}
+[data-theme="dark"] :is(input, textarea)::placeholder {
+  color: #a4a4ae;
+}
+[data-theme="dark"]
+  :is(
+    b,
+    .numbers i,
+    .solved,
+    .problem em,
+    .feedback:not(:empty),
+    [role="alert"],
+    .audit-line .ok,
+    .safe32 button,
+    .verify32 button,
+    .room-side code,
+    .safe32 [role="status"],
+    button:hover,
+    .problem button:hover,
+    .room-board button.picked,
+    .room-board button:hover:not(:disabled)
+  ) {
+  background: var(--tint);
+  color: var(--lime);
+}
+[data-theme="dark"] .train-stats b {
+  background: none;
+}
+[data-theme="dark"]
+  :is(
+    .green,
+    section .green,
+    .green:hover,
+    button.active,
+    .toolbar button.active,
+    .safe32 button:hover,
+    .safe32 [aria-pressed="true"],
+    nav button.active,
+    .room-open.green
+  ) {
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: none;
+}
+[data-theme="dark"] :is(.green, .active) :is(svg, span) {
+  color: inherit;
+}
+[data-theme="dark"] nav .active:after {
+  display: none;
+}
+[data-theme="dark"] nav button.active {
+  border-radius: 99px;
+}
+[data-theme="dark"] .theme-toggle {
+  color: var(--text);
+  border-color: #484850;
+}
+[data-theme="dark"] .theme-toggle span {
+  color: inherit;
+}
+[data-theme="dark"] :is(.danger, .audit-line .denied) {
+  background: #432428;
+  color: #ffada7;
+}
+[data-theme="dark"] .audit-line .failed {
+  background: #45371d;
+  color: #ffdb94;
+}
+[data-theme="dark"] .audit-line .internal {
+  background: var(--raised);
+  color: var(--muted);
+}
+[data-theme="dark"] .shade {
+  background: #000a;
+}
+[data-theme="dark"] .chart svg {
+  fill: var(--muted);
+}
+[data-theme="dark"] .chart path[stroke="#dfece6"] {
+  stroke: var(--line);
+}
+[data-theme="dark"] :focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
