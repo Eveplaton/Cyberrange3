@@ -7,3 +7,22 @@ __pycache__/
 .ruff_cache/
 .venv/
 storage/
+
+# Credentials, data exports and release archives
+*.sqlite*
+*.sql
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
+*.ppk
+id_rsa*
+id_ed25519*
+.ssh/
+secrets/
+backups/
+*.bak
+*.zip
+*.tar
+*.tar.gz

@@ -90,6 +90,7 @@ def create(data: dict, r: Request):
         ).lastrowid
         configure(c, eid, data)
         configure_rules(c, eid, data)
+        r.state.audit_target = f"赛事 #{eid}"
         return eid
 
 
@@ -141,6 +142,11 @@ def detail(eid: int, r: Request):
             approved=allowed,
             canRegister=available(rule, phase, now),
             captain=bool(mine and mine["captain"] == user),
+            labs=dict(
+                c.execute("select task,kind from lab_tasks where event=?", (eid,))
+            )
+            if show_tasks
+            else {},
             materials=attachments(c, eid) if show_tasks else {},
             origins={
                 tid: [item, v]
@@ -242,7 +248,17 @@ def change(eid: int, op: str, data: dict, r: Request):
                 (eid, i),
             ).fetchone()
             check(question, "题目不存在")
-            score = question[0] if value == question[1] else 0
+            if c.execute(
+                "select 1 from lab_tasks where event=? and task=?", (eid, i)
+            ).fetchone():
+                from .training import verify
+
+                correct = verify(
+                    c, eid, i, me, 0, "review" if phase == "复现中" else "match", value
+                )
+            else:
+                correct = value == question[1]
+            score = question[0] if correct else 0
             c.execute(
                 "insert into scores(event,name,task,points,practice) values(?,?,?,?,?)",
                 (eid, me, i, score, int(phase == "复现中")),
@@ -266,7 +282,7 @@ def change(eid: int, op: str, data: dict, r: Request):
                 )
             from .library import save_event
 
-            return save_event(c, eid, op, data, user)
+            return save_event(c, eid, op, data, user, request=r)
         if op == "notice":
             check(0 < len(value) <= 500, "公告需为 1 至 500 字")
             c.execute("insert into notices(event,body) values(?,?)", (eid, value))
@@ -332,8 +348,10 @@ def change(eid: int, op: str, data: dict, r: Request):
             c.execute(
                 "update events set phase=?,cutoff=? where id=?", (value, cutoff, eid)
             )
-        c.execute(
-            "insert into audit(actor,op,target) values(?,?,?)",
-            (user, op, f"{eid}:{value}"),
+        from .audit import record
+
+        r.state.audit_target = (
+            f"{eid}:{value}" if op in ("phase", "remove") else f"赛事 #{eid}"
         )
+        record(c, r, 200)
         return "赛事已更新"

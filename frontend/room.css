@@ -1,0 +1,205 @@
+.room {
+  max-width: 1100px;
+  padding-top: 32px;
+}
+.room-nav,
+.room-nav a,
+.room-open,
+.symbols,
+.pieces {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.room-nav {
+  justify-content: space-between;
+  margin: 12px 0 28px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.room-nav a,
+.room-open {
+  color: #06785f;
+  text-decoration: none;
+  font-weight: 600;
+}
+.room-open {
+  padding: 12px 0;
+}
+.playground {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 18px;
+}
+.room-board,
+.room-side {
+  padding: clamp(20px, 3vw, 38px);
+  border: 1px solid #deebe6;
+  border-radius: 22px;
+  min-width: 0;
+}
+.room-board {
+  background:
+    radial-gradient(ellipse at top right, #16584c, transparent 65%), #092925;
+  color: white;
+  min-height: 475px;
+}
+.room-board h1 {
+  font-size: 30px;
+  letter-spacing: 0;
+  margin: 18px 0;
+}
+.room-board p {
+  color: #c6ded8;
+  line-height: 1.8;
+}
+.room-kicker {
+  letter-spacing: 3px;
+  color: #77eac4;
+  font: 600 12px monospace;
+}
+.room-side {
+  background: white;
+  align-self: start;
+}
+.room-side p {
+  color: #527369;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.room-side ol {
+  max-height: 240px;
+  overflow: auto;
+  line-height: 2;
+  font: 16px/2 monospace;
+}
+.room-side code {
+  display: block;
+  overflow-wrap: anywhere;
+  background: #e6faf1;
+  padding: 14px;
+  border-radius: 12px;
+  margin: 15px 0;
+}
+.room-side button {
+  width: 100%;
+  justify-content: center;
+}
+.pieces,
+.symbols {
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 30px auto;
+}
+.room-board button {
+  color: #eefff9;
+  border: 1px solid #ffffff44;
+  background: #ffffff10;
+  border-radius: 13px;
+  justify-content: center;
+  gap: 5px;
+}
+.pieces button {
+  min-width: 19%;
+  min-height: 116px;
+  font:
+    600 clamp(20px, 3vw, 34px) "Space Grotesk Variable",
+    sans-serif;
+}
+.symbols button {
+  font-size: 17px;
+  min-width: 50px;
+}
+.room-board button.picked,
+.room-board button:hover:not(:disabled) {
+  border-color: #6ce6bc;
+  color: #8effd7;
+  background: #20b28326;
+  box-shadow: 0 0 0 2px #2ac69738;
+}
+.jugs button {
+  position: relative;
+  isolation: isolate;
+  height: 195px;
+  width: 26%;
+  overflow: hidden;
+  flex-direction: column;
+}
+.jugs button i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(#20a884, #11634e);
+  border-top: 2px solid #69dfc2;
+  transition: height 0.35s;
+  z-index: -1;
+}
+.jugs button small,
+.jugs button b {
+  background: #0d302ccc;
+  color: white;
+  font-size: 13px;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+.jugs button b {
+  font-size: 21px;
+}
+.sudoku {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  width: min(100%, 420px);
+  margin: 24px auto;
+}
+.sudoku input {
+  min-width: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  text-align: center;
+  font-size: clamp(15px, 2vw, 22px);
+  background: #effdf9;
+  color: #008167;
+  border: 1px solid #d0e4dd;
+  border-radius: 0;
+}
+.sudoku input:read-only {
+  color: #102e26;
+  background: #d4ece4;
+  font-weight: bold;
+}
+.sudoku input:nth-child(3n) {
+  border-right: 3px solid #31514a;
+}
+.sudoku input:nth-child(n + 19):nth-child(-n + 27),
+.sudoku input:nth-child(n + 46):nth-child(-n + 54) {
+  border-bottom: 3px solid #31514a;
+}
+.sudoku input:focus {
+  outline: 3px solid #2ab78c;
+  z-index: 1;
+}
+.image-list {
+  background: #fff;
+  border: 1px solid #d8eae4;
+  border-radius: 14px;
+  padding: 15px;
+}
+.image-list code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .playground {
+    grid-template-columns: 1fr;
+  }
+  .room-board {
+    min-height: auto;
+  }
+  .pieces button {
+    padding: 6px;
+  }
+  .room-nav span {
+    font-size: 12px;
+  }
+}

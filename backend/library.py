@@ -7,6 +7,7 @@ from .events import context
 from .schedule import sync
 from .registration import active
 from .questions import manage
+from .images import NAMES as APPS
 
 router = APIRouter()
 storage = Path(os.getenv("DB", "game.db")).resolve().parent / "storage"
@@ -129,7 +130,25 @@ def upload(r: Request, file: UploadFile, kind: str = "task", event: int = 0):
         except UnicodeError:
             check(False, "请上传 UTF-8 文本")
     elif ext == ".zip":
-        check(zipfile.is_zipfile(file.file), "无效 ZIP")
+        try:
+            with zipfile.ZipFile(file.file) as archive:
+                entries = archive.infolist()
+                check(
+                    len(entries) <= 2000
+                    and sum(i.file_size for i in entries) <= 256 * 1024**2,
+                    "压缩包展开后过大或条目过多",
+                )
+                for i in entries:
+                    path = i.filename.replace(chr(92), "/")
+                    check(
+                        not path.startswith("/")
+                        and ":" not in path
+                        and ".." not in path.split("/")
+                        and (i.external_attr >> 28) != 10,
+                        "压缩包内含不安全路径或链接",
+                    )
+        except (zipfile.BadZipFile, UnicodeError, ValueError):
+            check(False, "无效 ZIP")
     else:
         check(
             ext in signatures and head.startswith(signatures[ext]),
@@ -237,7 +256,14 @@ def publish(c, user, data, item=None, trusted=False):
             "difficulty",
         )
     }
-    q["answer"] = q["answer"] or old.get("answer", "")
+    kind = data.get("kind", old.get("kind", ""))
+    check(isinstance(kind, str) and (not kind or kind in APPS), "请选择内置教学应用")
+    q["kind"] = kind
+    q["answer"] = (
+        "dynamic"
+        if kind
+        else q["answer"] or ("" if old.get("kind") else old.get("answer", ""))
+    )
     q["difficulty"] = q["difficulty"] or "中等"
     for k, n in (
         ("category", 32),
@@ -271,6 +297,8 @@ def publish(c, user, data, item=None, trusted=False):
         "insert into editions(item,version,body) values(?,?,?)",
         (item, version + 1, json.dumps(q)),
     )
+    if state != "可用":
+        c.execute("update releases set online=0 where item=?", (item,))
     return item
 
 
@@ -286,6 +314,14 @@ def listing(r: Request):
             if state != "可用" and user not in ("admin", creator):
                 continue
             q = json.loads(raw)
+            rel = c.execute(
+                "select version,online from releases where item=?", (item,)
+            ).fetchone()
+            q.update(
+                publicVersion=rel[0] if rel and rel[1] else None,
+                usedPublicly=bool(rel),
+                canPublish="发布练习" in p and user in ("admin", creator),
+            )
             del q["answer"]
             q["files"] = [filemeta(c, f) for f in q["files"]]
             result.append(
@@ -311,8 +347,22 @@ def write(data: dict, r: Request):
         return publish(c, user, data, data.get("id"))
 
 
-def save_event(c, eid, op, data, user, trusted=False):
-    tid = manage(c, eid, op, data, user)
+def save_event(c, eid, op, data, user, trusted=False, request=None):
+    tid = manage(c, eid, op, data)
+    if trusted or op == "delete-question":
+        c.execute("delete from lab_tasks where event=? and task=?", (eid, tid))
+        if trusted and data.get("kind"):
+            c.execute("insert into lab_tasks values(?,?,?)", (eid, tid, data["kind"]))
+    if trusted:
+        c.execute(
+            "insert into audit(actor,op,target) values(?,?,?)",
+            (user, op, f"{eid}:{tid}"),
+        )
+    elif request is not None:
+        from .audit import record
+
+        request.state.audit_target = f"{eid}:{tid}"
+        record(c, request, 200)
     c.execute("insert or ignore into staff values(?,?)", (eid, user))
     if op == "delete-question":
         c.execute("delete from materials where event=? and task=?", (eid, tid))
@@ -350,7 +400,12 @@ def transfer(eid: int, data: dict, r: Request):
             q = dict(zip("category title points prompt sample answer".split(), row))
             q["files"] = [f["id"] for f in attachments(c, eid).get(tid, [])]
             q["state"] = "草稿"
-            publish(c, user, q, trusted=True)
+            app = c.execute(
+                "select kind from lab_tasks where event=? and task=?", (eid, tid)
+            ).fetchone()
+            q["kind"] = app[0] if app else ""
+            saved = publish(c, user, q, trusted=True)
+            c.execute("insert into saved_sources values(?,?,?)", (saved, eid, tid))
             return "已存为题库草稿"
         items = data.get("items")
         check(
@@ -359,6 +414,12 @@ def transfer(eid: int, data: dict, r: Request):
         for entry in items:
             item = entry["id"]
             q, v, state, creator = body(c, item)
+            check(
+                not c.execute(
+                    "select 1 from releases where item=?", (item,)
+                ).fetchone(),
+                "此题曾公开练习，不能用于正式比赛",
+            )
             check(
                 state == "可用" and v == entry["version"],
                 "题目已更新或归档，请刷新题库",

@@ -1,0 +1,109 @@
+.safe32 {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  color: #173832;
+  font-size: 13px;
+}
+.safe32 .card32,
+.safe32 > p {
+  background: #ffffffc9;
+  border: 1px solid #dcebe7;
+  border-radius: 18px;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+.safe32 h3 {
+  font-size: 15px;
+  margin: 0 0 12px;
+}
+.safe32 p,
+.safe32 small {
+  color: #456961;
+  line-height: 1.7;
+}
+.tiles32 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 10px;
+}
+.tiles32 strong {
+  display: block;
+  font-size: 23px;
+  margin-top: 6px;
+}
+.safe32 button,
+.verify32 button {
+  background: #e2f4ee;
+  color: #126a55;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  margin: 3px;
+  white-space: nowrap;
+}
+.safe32 button:hover,
+.safe32 [aria-pressed="true"] {
+  background: #117760;
+  color: white;
+}
+.line32,
+.verify32,
+.safe32 form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.line32 {
+  padding: 9px 0;
+  border-top: 1px solid #e2ebe7;
+  justify-content: space-between;
+}
+.safe32 input,
+.verify32 input {
+  min-width: 0;
+  flex: 1 1 130px;
+}
+.safe32 form p {
+  width: 100%;
+}
+.safe32 [role="status"] {
+  position: sticky;
+  top: 75px;
+  z-index: 3;
+  background: #ecfff8;
+}
+
+.desk .safe32 form {
+  position: static;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  max-height: none;
+}
+.safe32 .head32 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #456961;
+}
+.safe32 .tiles32 .card32 {
+  background: linear-gradient(125deg, #e5f9f1, #fff);
+  border-color: #cdebe2;
+}
+.safe32 .tiles32 .card32:first-child {
+  background: #103e37;
+  color: white;
+}
+.safe32 .tiles32 .card32:first-child small {
+  color: #c1ede0;
+}
+.safe32 .line32 span {
+  color: #59756f;
+}

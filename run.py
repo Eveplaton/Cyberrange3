@@ -11,4 +11,4 @@ if __name__ == "__main__":
     for line in path.read_text().splitlines():
         if line.startswith("ADMIN_PASSWORD="):
             os.environ.setdefault("ADMIN_PASSWORD", line.split("=", 1)[1].strip())
-    uvicorn.run("backend.app:app", host="127.0.0.1", port=8000)
+    uvicorn.run("backend.app:app", host="127.0.0.1", port=8000, proxy_headers=False)

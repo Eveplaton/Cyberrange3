@@ -11,10 +11,10 @@ export function mount(canvas: HTMLCanvasElement, still = false) {
   renderer.setSize(
     still
       ? 1152
-      : Math.min(1050, Math.round(canvas.clientWidth * devicePixelRatio)),
+      : Math.min(640, Math.round(canvas.clientWidth * devicePixelRatio)),
     still
       ? 1152
-      : Math.min(1050, Math.round(canvas.clientWidth * devicePixelRatio)),
+      : Math.min(640, Math.round(canvas.clientWidth * devicePixelRatio)),
     false,
   );
   renderer.toneMapping = T.ACESFilmicToneMapping;

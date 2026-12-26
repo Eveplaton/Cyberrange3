@@ -1,3 +1,4 @@
+import { Practice, Lab } from "./Training";
 import { Rules } from "./Registrations";
 import { Attach, Files, Preview } from "./Library";
 import "./suite.css";
@@ -15,6 +16,7 @@ import "./style.css";
 import "./mint.css";
 
 const accounts: Record<string, string> = {
+  修改密码: "password",
   登录: "login",
   注册: "register",
   退出登录: "logout",
@@ -38,6 +40,7 @@ const actions: Record<string, string> = {
 };
 function currentPage() {
   const hash = location.hash;
+  if (hash === "#/practice") return -4;
   if (hash === "#/events") return -2;
   if (hash === "#/mine") return -3;
   if (hash === "#/users") return -1;
@@ -58,13 +61,15 @@ function App() {
     location.hash =
       id > 0
         ? "/events/" + id
-        : id === -3
-          ? "/mine"
-          : id === -2
-            ? "/events"
-            : id === -1
-              ? "/users"
-              : "/";
+        : id === -4
+          ? "/practice"
+          : id === -3
+            ? "/mine"
+            : id === -2
+              ? "/events"
+              : id === -1
+                ? "/users"
+                : "/";
     setPage(id);
   }
   useEffect(() => {
@@ -77,6 +82,7 @@ function App() {
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
   const version = useRef(0);
+  const lastSync = useRef(0);
   async function refresh() {
     const current = ++version.current;
     try {
@@ -86,9 +92,10 @@ function App() {
         page > 0 ? api<Game>("events/" + page) : undefined,
       ]);
       if (current !== version.current) return;
-      set(a);
-      update(l);
-      game(d);
+      lastSync.current = Date.now();
+      set((old) => (JSON.stringify(old) === JSON.stringify(a) ? old : a));
+      update((old) => (JSON.stringify(old) === JSON.stringify(l) ? old : l));
+      game((old) => (JSON.stringify(old) === JSON.stringify(d) ? old : d));
       fail(false);
     } catch {
       if (current === version.current && page > 0) {
@@ -109,9 +116,15 @@ function App() {
     }
   }
   useEffect(() => {
-    refresh();
-    const t = setInterval(refresh, 5000);
+    if (page <= 0) game(undefined);
+    if (page > 0 || Date.now() - lastSync.current >= 5000) refresh();
+    const poll = () => {
+      if (!document.hidden) void refresh();
+    };
+    const t = setInterval(poll, 5000);
+    document.addEventListener("visibilitychange", poll);
     return () => {
+      document.removeEventListener("visibilitychange", poll);
       version.current++;
       clearInterval(t);
     };
@@ -138,18 +151,23 @@ function App() {
     lock(true);
     try {
       if (accounts[modal]) {
-        await api("access/" + accounts[modal], {
-          ...values,
-          name: target || values.name,
-          items: form.getAll("items"),
-        });
+        await api(
+          modal === "修改密码"
+            ? "security/password"
+            : "access/" + accounts[modal],
+          {
+            ...values,
+            name: target || values.name,
+            items: form.getAll("items"),
+          },
+        );
         await refresh();
         if (modal === "注册") {
           open("登录");
           tell("注册成功，请登录");
           return;
         }
-        if (modal === "退出登录") go(0);
+        if (modal === "退出登录" || modal === "修改密码") go(0);
         open("");
       } else if (modal === "创建赛事") {
         const id = await api<number>("events", values);
@@ -205,6 +223,12 @@ function App() {
             首页
           </button>
           <button
+            className={page === -4 ? "active" : ""}
+            onClick={() => go(-4)}
+          >
+            题库
+          </button>
+          <button
             className={page === -2 || page > 0 ? "active" : ""}
             onClick={() => go(-2)}
           >
@@ -237,6 +261,8 @@ function App() {
         {offline && <p>连接中断，显示上次同步的数据</p>}
         {page === 0 ? (
           <Home s={s} go={go} list={list} open={open} />
+        ) : page === -4 ? (
+          <Practice key={s.user} user={s.user} open={open} />
         ) : page === -1 && manage ? (
           <Desk s={s} list={list} go={go} open={open} />
         ) : page > 0 ? (
@@ -365,17 +391,21 @@ function App() {
                   initial={target ? g?.materials[Number(target)] : []}
                   event={g?.id}
                 />
-                <input
-                  name="answer"
-                  required={!target}
-                  maxLength={512}
-                  autoComplete="off"
-                  placeholder={
-                    target
-                      ? "新答案（留空保留原答案）"
-                      : "标准答案（区分大小写）"
-                  }
-                />
+                {target && g?.labs[Number(target)] ? (
+                  <p>Docker 教学题 · 由应用判定答案</p>
+                ) : (
+                  <input
+                    name="answer"
+                    required={!target}
+                    maxLength={512}
+                    autoComplete="off"
+                    placeholder={
+                      target
+                        ? "新答案（留空保留原答案）"
+                        : "标准答案（区分大小写）"
+                    }
+                  />
+                )}
               </>
             ) : modal === "发布公告" ? (
               <textarea
@@ -397,6 +427,14 @@ function App() {
                 <Preview text={task[3] || "开赛后解锁题目"} />
                 <Files event={g?.id} files={g?.materials[task[5]]} />
                 {task[4] && <pre>{task[4]}</pre>}
+                {g?.labs[task[5]] && !readonly && (
+                  <Lab
+                    key={g.id + "-" + task[5]}
+                    event={g.id}
+                    task={task[5]}
+                    kind={g.labs[task[5]]}
+                  />
+                )}
                 {!readonly && (
                   <input name="value" required placeholder="输入答案" />
                 )}
@@ -444,4 +482,17 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+import { Room } from "./Room";
+const root = createRoot(document.getElementById("root")!);
+let lastRoom = "";
+function route() {
+  const id = location.hash.match(/^#\/room\/([0-9]{1,16})$/)?.[1] || "";
+  if (!id && lastRoom) {
+    location.reload();
+    return;
+  }
+  lastRoom = id;
+  root.render(id ? <Room id={id} key={id} /> : <App />);
+}
+route();
+window.addEventListener("hashchange", route);

@@ -1,0 +1,78 @@
+.audit .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+}
+.audit .toolbar input {
+  flex: 1;
+  min-width: 165px;
+}
+.audit .toolbar select {
+  width: auto;
+}
+.audit p,
+.audit-line small {
+  display: block;
+  color: #607971;
+  font-size: 12px;
+  margin-top: 6px;
+}
+.audit-line {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1.4fr auto;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid #dfebe7;
+  padding: 11px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.audit-line strong {
+  display: block;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+.audit-line small {
+  margin-top: 3px;
+}
+.audit-line code {
+  font-size: 12px;
+}
+.audit-line span {
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-weight: 600;
+  font-size: 12px;
+  justify-self: start;
+}
+.audit-line .denied {
+  background: #ffede9;
+  color: #ad3221;
+}
+.audit-line .failed {
+  background: #fff4dd;
+  color: #8f5600;
+}
+.audit-line .ok {
+  background: #ddfaf0;
+  color: #00684d;
+}
+.audit-line .internal {
+  background: #edf1f0;
+  color: #48605b;
+}
+@media (max-width: 1060px) {
+  .audit-line {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 540px) {
+  .audit-line {
+    grid-template-columns: 1fr;
+  }
+}

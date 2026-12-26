@@ -4,7 +4,16 @@ from fastapi import HTTPException
 from argon2 import PasswordHasher
 
 ph = PasswordHasher()
-permissions = ["账号管理", "角色授权", "创建赛事", "公共题库"]
+permissions = [
+    "账号管理",
+    "角色授权",
+    "创建赛事",
+    "公共题库",
+    "查看审计",
+    "发布练习",
+    "管理环境",
+    "查看资源监控",
+]
 
 
 @contextmanager
@@ -22,6 +31,10 @@ with db() as c:
     c.executescript("""
 
     begin immediate;
+    create table if not exists security(key text primary key,value text);
+    create table if not exists challenges(id text primary key,answer text,expires integer);
+    create table if not exists denied(ip text primary key,until integer);
+
     create table if not exists rules(event integer primary key,mode text,minimum int,maximum int,capacity int,manual int,late int,until_at int,hours int,ended int,legacy int);
     create table if not exists entries(event int,name text,captain text,status text,note text default '', primary key(event,name));
     create table if not exists decisions(event int,name text,actor text,status text,note text,at int default(unixepoch()));
@@ -45,9 +58,33 @@ with db() as c:
     create table if not exists sessions(token text primary key, login text, expires integer);
     create table if not exists grants(role text, perm text, primary key(role,perm));
     create table if not exists roles(login text, role text, primary key(login,role));
+    create table if not exists releases(item integer primary key,version int,online int,at int);
+    create table if not exists saved_sources(item integer primary key,event int,task int);
+    create table if not exists favorites(login text,item int,primary key(login,item));
+    create table if not exists trials(id integer primary key,login text,item int,version int,correct int,at int default(unixepoch()));
+    create index if not exists training_progress on trials(item,version,login,correct);
+    create table if not exists lab_tasks(event int,task int,kind text,primary key(event,task));
+    create table if not exists labs(id integer primary key autoincrement,event int,task int,version int,owner text,mode text,kind text,status text,created int default(unixepoch()),expires int,renewals int default 0,material text,digest text,memory text,cpu text);
+    create unique index if not exists lab_owner on labs(event,owner) where status in ('queued','starting','running','closing');
+    create table if not exists images(tag text primary key,enabled int default 1,present int default 0,image_id text);
+    create table if not exists runtime(pool text primary key,seen int default 0,ready int default 0);
+    insert into runtime(pool) select lower(hex(randomblob(16))) where not exists(select 1 from runtime);
     create table if not exists audit(actor text, op text, target text, at text default current_timestamp);
     """)
 
+    from .images import IMAGES
+
+    c.executemany(
+        "insert or ignore into images(tag) values(?)",
+        [(tag,) for tag in set(IMAGES.values())],
+    )
+    c.execute("create index if not exists audit_attempt on audit(op,target,at)")
+    c.execute("create index if not exists audit_date on audit(at)")
+    audit_columns = {row[1] for row in c.execute("pragma table_info(audit)")}
+    for column in ("status integer", "method text", "path text", "peer text"):
+        if column.split()[0] not in audit_columns:
+            c.execute("alter table audit add column " + column)
+    c.execute("create index if not exists audit_status on audit(status)")
     if not c.execute("select 1 from events").fetchone():
         c.execute(
             "insert into events values(1,'校园网络安全挑战赛','','报名中',null,'admin')"
@@ -124,6 +161,7 @@ def identity(c, r):
             "select perm from roles join grants using(role) where login=?", (user,)
         )
     }
+    r.state.audit_actor = user
     return user, set(labels(c)) if user == "admin" else perms
 
 

@@ -43,18 +43,80 @@
 
 5. 结算后按正式解出的题提交 WriteUp，每人或每队每题一份。团队成员可保存草稿，队长提交。支持 Markdown 或 10 MB 以内的 PDF，默认限时 24 小时。裁判可评审通过、附评语退回并指定补交时间、按题或参赛单位导出 ZIP。评审结果独立于积分。
 
+## 审计日志
+
+在「管理工作台 → 审计日志」查询。admin 默认有权限，可在角色设置中单独授予「查看审计」。按操作类型、请求结果、操作账号、目标、接口或来源筛选，点击刷新读取新记录。未登录注册显示为访客，目标为注册账号。登录失败时目标是尝试登录的账号，不代表身份已经核实。
+
+应用记录 API 写请求及 HTTP 400 以上错误，成功的普通读请求和页面浏览不记。结果表示 HTTP 请求状态，答题是否正确以提交记录为准。只记录选定的操作元数据，文件路径使用模板，不保存密码、会话令牌、查询串、文件内容或答题正文。来源为后端看到的地址，经过反向代理时可能是代理地址。历史和定时任务记录可能没有状态码。
+
+日志保存在同一 SQLite 数据库，目前不自动清理。备份和访问控制应覆盖日志，按学校规定管理保留期限。数据库不可写时，拒绝记录可能无法持久化，请关注服务端审计写入错误。
+
 ## 升级与测试
 
 首次启动自动将旧版队伍、成员、记录和裁判权限复制或转换到赛事 1。保留旧数据表。升级后不要同时运行旧版，回退时使用原数据库副本。
 
     python -m backend.test_game
     python -m backend.test_suite
+    python -m backend.test_audit
     cd frontend
     npm run build
     node smoke.mjs
 
 浏览器测试依赖 Edge、Python 后端依赖和空闲端口 18188、15173，使用临时数据库。
 
-## Ubuntu Compose
+## V3.0 练习题库
+
+在管理工作台给教师授予「公共题库」和「发布练习」。作者或 admin 可把可用版本发布给学生。发布后在首页和题库展示，访客仅见目录。学生登录后可收藏、查看附件和练习进度。题目下架后不可再访问。重新发布新版会按新版本统计，原始提交记录仍保存。已有题目不会自动公开。
+
+教学应用下拉框可选择静态题、日志分析实验室、安全配置检查或事件时间线还原。动态题填写名称、分类、题面和分值即可。正式比赛请单独新建未公开题目，通过「赛事选题」导入。发布和选题按题目 ID 与关联来源互斥，系统无法识别手工重新录入的同内容题目。比赛结束后教师可再发布。练习和复现均不影响正式积分。
+
+## 独立 Web 解谜页面
+
+启动后点击「打开独立页面」，地址为当前站点的 /#/room/实例编号。页面只请求受登录、归属和有效期检查保护的结构化数据。解题成功时容器返回独立 Flag，回原题提交即可。旧版教学题也可在独立页面查看。环境管理中的「镜像管理」展示本机安装状态、镜像 ID 和运行数量，可停用或恢复新申请。停用将阻止仍在排队的申请启动，不影响已经运行的实例。
+
+下列命令在同一 Linux Docker 主机的项目根目录执行，先构建三种解谜镜像。独立实例通过 /var/lib/cyberrange-labs 下的专用 Unix 套接字交换数据，无须开放容器端口。该目录应由宿主机管理员管理，仅调度器需要写入父目录，后端只读挂载。新镜像须由运维预先构建并在 backend/images.py 声明，不接受用户提供的镜像名、命令或挂载路径。
+
+    sudo install -d -m 755 /var/lib/cyberrange-labs
+    for kind in cards jugs grid; do
+      docker build -f Puzzle.Dockerfile --build-arg PUZZLE=$kind -t cyberrange-$kind:v1 .
+    done
+    docker compose --profile labs up -d --build
+    docker compose --profile labs run --rm --no-deps worker python -m backend.test_rooms --docker
+
+题目数据与规则来源
+
+- [24 点数字组合](https://github.com/maitrix-org/llm-reasoners/blob/main/examples/ToT/game24/data/24.csv) 使用前 15 组数字。
+- [分水问题](https://github.com/mety-solutions/milk) 使用 12、7、5 升量出 1 升的经典题设。
+- [数独](https://github.com/grantm/sudoku-exchange-puzzle-bank) 使用公有领域 easy.txt 前六盘。
+- 页面、交互、判题及容器服务独立编写，未打包第三方网页代码。
+
+## Ubuntu Docker 教学服务
+
+先在隔离的 Linux Docker 主机测试。只在受信任主机运行调度程序，Docker socket 等同高权限，仅 worker 挂载。API、教学容器、前端均不挂载。禁止把 Docker API 暴露在公网。默认监听 127.0.0.1，适用于 SSH 隧道。若使用受控的校内网，可在 .env 设 CYBERRANGE_BIND 为虚拟机私网地址。公网机保持默认值，正式对外服务前另行配置域名、HTTPS 和访问控制。
+
+先备份原数据库、storage、.env 和已有 Compose 卷。使用 Docker Compose v2。在项目根目录 .env 中设置仅服务器使用的 ADMIN_PASSWORD。以下命令会启动平台与独立调度服务。
+
+    docker build --target lesson -t cyberrange-lesson:v3 .
+    docker compose --profile labs up -d --build
+    docker compose --profile labs ps
+    docker compose logs --tail 50 worker
+
+从客户端用 ssh -N -L 8765:127.0.0.1:8765 用户名@服务器地址 建立隧道，浏览器访问 http://127.0.0.1:8765。若端口占用可更改第一个端口。仅启动 Windows 开发服务器不会启动 Docker 服务，静态练习仍可用。
+
+容器仅运行本项目内置应用。独立 worker 在容器内部通过回环 HTTP 读取本次生成的教学材料，平台把材料作为纯文本嵌入题面，服务端独立核对答案摘要。没有开放容器端口，也不转发容器 HTML。每人一个日常练习环境，每场比赛每个参赛单位一个环境。正式比赛申请优先，同级按申请顺序分配。默认上限 8 个。小内存主机建议在 .env 中设置 LAB_LIMIT=3，支持 1–8 个。每个 128 MiB、0.5 核。就绪起 30 分钟，可续期两次，每次 15 分钟。关闭或回收后再次启动将生成新材料。超时、正确作答、赛事结束或下架后自动回收。调度服务重启会核对当前数据库的实例，异常中断后教学进程最长约 65 分钟自行退出。
+
+「环境管理」可查看队列和实例，「查看资源监控」显示 CPU 和内存采样，「管理环境」可强制回收。停止平台前先在工作台回收实例并确认清空，再执行 docker compose --profile labs down。不要删除数据卷。
+
+### 回归与容量测试
+
+    python -m backend.test_training
+
+默认在临时数据库测试真实 HTTP 应用和模拟调度器。以下命令只在闲置测试机执行，单独测试 48 个模拟账号（12 个并发请求线程）、以下示例限制为 3 个真实实例和 45 个排队申请。使用临时数据库和单独的实例标识，输出批次耗时和实例资源用量。这里的耗时不是公网延迟。避免与正式办赛共用容量。
+
+    docker build --target lesson -t cyberrange-lesson:v3 .
+    docker build --target worker -t cyberrange-worker:verify .
+    docker run --rm --network none -e LAB_LIMIT=3 -v /var/run/docker.sock:/var/run/docker.sock cyberrange-worker:verify python -m backend.test_training --docker
+
+## Ubuntu Compose（仅静态功能）
 
 在根目录 .env 设置至少 10 位的 ADMIN_PASSWORD。执行 docker compose up -d --build 后在虚拟机内访问 http://127.0.0.1:8765 。Nginx 与 API 独立部署，数据库保存到 game 卷，与本地开发数据独立。不要提交密码或运行数据。

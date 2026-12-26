@@ -1,6 +1,8 @@
-import re, secrets
+import re, secrets, os
+from .security import guard, verify_otp
 from fastapi import APIRouter, Request, Response, HTTPException
 from argon2.exceptions import VerifyMismatchError
+from .audit import record
 from .database import db, identity, require, check, ph, permissions, labels
 
 router = APIRouter()
@@ -35,7 +37,18 @@ def access(r: Request):
 def change(op: str, data: dict, r: Request, response: Response):
     with db() as c:
         user, perms = identity(c, r)
-        return account(c, r, response, {**data, "op": op}, user, perms)
+        name = str(data.get("name", "")).strip()
+        if op != "logout" and (
+            re.fullmatch(r"[\w-]{2,24}", name)
+            or (op == "role" and name.isprintable() and len(name) <= 24)
+        ):
+            r.state.audit_target = name
+        guard(c, r, op, name, data)
+        result = account(c, r, response, {**data, "op": op}, user, perms)
+        if op == "login":
+            r.state.audit_actor = name
+        record(c, r, 200)
+        return result
 
 
 def account(c, r, response, data, user, perms):
@@ -56,6 +69,8 @@ def account(c, r, response, data, user, perms):
         except VerifyMismatchError:
             raise HTTPException(400, "账号或密码错误")
         check(row[1], "账号已停用")
+        if name == "admin":
+            verify_otp(c, data)
         token = secrets.token_urlsafe(32)
         c.execute("delete from sessions where token=? or expires<=unixepoch()", (sid,))
         c.execute("insert into sessions values(?,?,unixepoch()+43200)", (token, name))
@@ -64,7 +79,7 @@ def account(c, r, response, data, user, perms):
             token,
             httponly=True,
             samesite="strict",
-            secure=r.url.scheme == "https",
+            secure=r.url.scheme == "https" or os.getenv("CR_HTTPS") == "1",
             max_age=43200,
         )
         return "登录成功"
@@ -123,5 +138,4 @@ def account(c, r, response, data, user, perms):
             )
     else:
         raise HTTPException(400, "未知操作")
-    c.execute("insert into audit(actor,op,target) values(?,?,?)", (user, op, name))
     return "已保存"

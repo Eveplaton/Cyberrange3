@@ -7,6 +7,10 @@ type Question = {
   creator: string;
   version: number;
   state: string;
+  kind?: string;
+  publicVersion: number | null;
+  usedPublicly: boolean;
+  canPublish: boolean;
   editable: boolean;
   uses: number;
   title: string;
@@ -163,6 +167,7 @@ function Edit({
 }) {
   const [msg, tell] = useState(""),
     [text, set] = useState(item?.prompt || ""),
+    [kind, kindSet] = useState(item?.kind || ""),
     [saving, lock] = useState(false);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -251,14 +256,32 @@ function Edit({
           placeholder="提示或示例（选填）"
           defaultValue={item?.sample}
         />
-        <input
-          type="password"
-          name="answer"
-          placeholder={item ? "留空沿用原答案" : "标准答案"}
-          required={!item}
-          maxLength={512}
-          autoComplete="new-password"
-        />
+        <label>
+          教学应用
+          <select
+            name="kind"
+            value={kind}
+            onChange={(e) => kindSet(e.target.value)}
+          >
+            <option value="">静态题</option>
+            <option value="logs">Docker · 日志分析实验室</option>
+            <option value="config">Docker · 安全配置检查</option>
+            <option value="cards">Web · 算式工坊</option>
+            <option value="jugs">Web · 精确一升</option>
+            <option value="grid">Web · 九宫信标</option>
+            <option value="timeline">Docker · 事件时间线还原</option>
+          </select>
+        </label>
+        {!kind && (
+          <input
+            type="password"
+            name="answer"
+            placeholder={item ? "留空沿用原答案" : "标准答案"}
+            required={!item || !!item.kind}
+            maxLength={512}
+            autoComplete="new-password"
+          />
+        )}
         <Attach initial={item?.files} />
         {msg && <p role="alert">{msg}</p>}
         <button className="green" disabled={saving}>
@@ -295,6 +318,27 @@ export function Library({ arena }: { arena?: ArenaProps }) {
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
+  async function release(q: Question, online: boolean) {
+    if (
+      !confirm(
+        online
+          ? "发布后此题不可再用于正式比赛，确认发布当前版本？"
+          : "下架并回收正在运行的练习环境？",
+      )
+    )
+      return;
+    try {
+      tell(
+        await api<string>("practice/" + q.id + "/publish", {
+          online,
+          version: q.version,
+        }),
+      );
+      load();
+    } catch (e) {
+      tell((e as Error).message);
+    }
+  }
   async function transfer(data: object) {
     try {
       const result = await api<string>("v1/bank/" + g?.id + "/transfer", data);
@@ -363,6 +407,7 @@ export function Library({ arena }: { arena?: ArenaProps }) {
                 <input
                   aria-label={"选择" + q.title}
                   type="checkbox"
+                  disabled={q.usedPublicly}
                   checked={chosen.includes(q.id)}
                   onChange={(e) =>
                     choose(
@@ -375,11 +420,29 @@ export function Library({ arena }: { arena?: ArenaProps }) {
               </label>
             )}
             <strong>{q.title}</strong>
+            {q.kind && <small>Docker</small>}
+            {q.usedPublicly && (
+              <small>
+                {q.publicVersion ? "练习 v" + q.publicVersion : "已下架"} ·
+                不可选赛
+              </small>
+            )}
             <small>
               {q.category} · {q.difficulty} · {q.points} 分
             </small>
             <b>{source ? "已选入" : q.state}</b>
             {!g && q.editable && <button onClick={() => edit(q)}>编辑</button>}
+            {!g &&
+              q.canPublish &&
+              q.state === "可用" &&
+              q.publicVersion !== q.version && (
+                <button onClick={() => release(q, true)}>
+                  {q.publicVersion ? "更新练习" : "发布练习"}
+                </button>
+              )}
+            {!g && q.canPublish && q.publicVersion && (
+              <button onClick={() => release(q, false)}>下架</button>
+            )}
             <details className="wide">
               <summary>
                 版本 {q.version}　{q.creator}　引用 {q.uses} 次　

@@ -1,3 +1,7 @@
+import { Latest, Monitor } from "./Training";
+import { Security } from "./Security";
+import { Audit } from "./Audit";
+import { ScrollText } from "lucide-react";
 import { Library } from "./Library";
 import { BookOpen } from "lucide-react";
 import { useState } from "react";
@@ -132,6 +136,7 @@ export function Home({ s, list, go, open }: Props) {
               进入比赛大厅
               <ArrowRight size={18} />
             </button>
+            <button onClick={() => go(-4)}>进入题库</button>
             {s.rights[2] ? (
               <button onClick={() => open("创建赛事")}>＋ 创建赛事</button>
             ) : (
@@ -165,6 +170,7 @@ export function Home({ s, list, go, open }: Props) {
           </div>
         ))}
       </div>
+      <Latest key={s.user} go={go} />
       <div className="rowTitle" id="calendar">
         <div>
           <div className="eyebrow">COMPETITIONS</div>
@@ -189,6 +195,11 @@ export function Desk({ s, list, go, open }: Props) {
           [
             ["工作概览", LayoutDashboard],
             ["赛事管理", Flag],
+            ...(s.rights[6] || s.rights[7]
+              ? [["环境管理", Activity] as const]
+              : []),
+            ...(s.user === "admin" ? [["安全中心", Shield] as const] : []),
+            ...(s.rights[4] ? [["审计日志", ScrollText] as const] : []),
             ...(s.rights[3] ? [["公共题库", BookOpen] as const] : []),
             ...(s.rights[0] || s.rights[1]
               ? [["账号与权限", Shield] as const]
@@ -208,13 +219,19 @@ export function Desk({ s, list, go, open }: Props) {
       <div>
         <div className="rowTitle">
           <h2>{page === "账号与权限" ? "用户管理" : page}</h2>
-          {s.rights[2] && (
+          {page !== "安全中心" && s.rights[2] && (
             <button className="green" onClick={() => open("创建赛事")}>
               ＋ 创建赛事
             </button>
           )}
         </div>
-        {page === "公共题库" && s.rights[3] ? (
+        {page === "环境管理" && (s.rights[6] || s.rights[7]) ? (
+          <Monitor canClose={s.rights[6]} />
+        ) : page === "安全中心" && s.user === "admin" ? (
+          <Security />
+        ) : page === "审计日志" && s.rights[4] ? (
+          <Audit key={s.user} />
+        ) : page === "公共题库" && s.rights[3] ? (
           <Library />
         ) : page === "账号与权限" ? (
           <Users s={s} open={open} />

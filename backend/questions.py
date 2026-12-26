@@ -10,7 +10,7 @@ def questions(c, eid, visible):
     return [row if visible else (*row[:3], "", "", row[5]) for row in rows]
 
 
-def manage(c, eid, op, data, user):
+def manage(c, eid, op, data):
     tid = data.get("task")
     previous = ""
     if op != "add-question":
@@ -79,7 +79,4 @@ def manage(c, eid, op, data, user):
                 "update questions set category=?,title=?,points=?,prompt=?,sample=?,answer=? where event=? and id=?",
                 values,
             )
-    c.execute(
-        "insert into audit(actor,op,target) values(?,?,?)", (user, op, f"{eid}:{tid}")
-    )
     return tid

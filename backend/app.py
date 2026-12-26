@@ -1,10 +1,34 @@
-from fastapi import FastAPI
-from . import access, events
+from fastapi import FastAPI, Depends, Request
+from .database import db, require
+from . import access, events, audit, library, reports, training
 
-app = FastAPI(title="Cyberrange")
+from .security import router
+
+
+def accepted(request: Request):
+    if request.client:
+        with db() as c:
+            require(
+                not c.execute(
+                    "select 1 from denied where ip=? and until>unixepoch()",
+                    (request.client.host,),
+                ).fetchone()
+            )
+
+
+app = FastAPI(
+    dependencies=[Depends(accepted)],
+    title="Cyberrange",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
+app.include_router(router, prefix="/api")
+app.add_middleware(audit.AuditMiddleware)
+app.include_router(training.router, prefix="/api", tags=["训练与环境"])
+app.include_router(audit.router, prefix="/api", tags=["审计"])
 app.include_router(access.router, prefix="/api", tags=["账号与授权"])
 app.include_router(events.router, prefix="/api/events", tags=["赛事"])
-from . import library, reports
 
 app.include_router(library.router, prefix="/api/v1", tags=["题库与附件"])
 app.include_router(reports.router, prefix="/api/v1", tags=["报告评审"])

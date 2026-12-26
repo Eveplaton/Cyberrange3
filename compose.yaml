@@ -4,15 +4,39 @@ services:
       context: .
       target: api
     environment:
+      LAB_LIMIT: ${LAB_LIMIT:-8}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
     volumes:
       - game:/data
+      - /var/lib/cyberrange-labs:/var/lib/cyberrange-labs:ro
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/access',timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 5s
+  worker:
+    profiles: ["labs"]
+    build:
+      context: .
+      target: worker
+    environment:
+      LAB_LIMIT: ${LAB_LIMIT:-8}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - game:/data
+      - /var/lib/cyberrange-labs:/var/lib/cyberrange-labs
+      - /var/run/docker.sock:/var/run/docker.sock
+    network_mode: none
   frontend:
     build:
       context: .
       target: ui
     depends_on: [api]
     ports:
-      - "127.0.0.1:8765:80"
+      - "${CYBERRANGE_BIND:-127.0.0.1}:8765:80"
 volumes:
   game:

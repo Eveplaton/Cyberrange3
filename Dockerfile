@@ -16,4 +16,14 @@ RUN pip install --no-cache-dir -r requirements.txt && mkdir /data && chown 10001
 COPY backend/ ./backend/
 USER 10001
 ENV DB=/data/game.db
-CMD ["uvicorn","backend.app:app","--host","0.0.0.0","--port","8000"]
+CMD ["uvicorn","backend.app:app","--host","0.0.0.0","--port","8000","--no-proxy-headers"]
+
+FROM api AS worker
+USER root
+COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
+CMD ["python","-m","backend.worker"]
+
+FROM python:3.13-alpine AS lesson
+COPY backend/lesson.py /lesson.py
+USER 10001
+ENTRYPOINT ["python","-B","/lesson.py"]

@@ -1,3 +1,4 @@
+import { Registration } from "./Security";
 import { useState } from "react";
 import type { Access, Open } from "./api";
 export function Users({ s, open }: { s: Access; open: Open }) {
@@ -75,7 +76,41 @@ export function AccountFields({
   s: Access;
   open: Open;
 }) {
-  if (action === "退出登录" || action === "停用账号" || action === "启用账号")
+  if (action === "修改密码")
+    return (
+      <>
+        <input
+          type="password"
+          required
+          name="password"
+          autoComplete="current-password"
+          placeholder="当前密码"
+        />
+        <input
+          type="password"
+          required
+          minLength={10}
+          maxLength={128}
+          name="value"
+          autoComplete="new-password"
+          placeholder="新密码（10–128 位）"
+        />
+        {s.user === "admin" && (
+          <input name="otp" placeholder="如已绑定，请填写动态码" />
+        )}
+        <p>保存后，所有设备都需要重新登录。</p>
+      </>
+    );
+  if (action === "退出登录")
+    return (
+      <>
+        <p>确认退出登录 {target}？</p>
+        <button type="button" onClick={() => open("修改密码")}>
+          修改密码
+        </button>
+      </>
+    );
+  if (action === "停用账号" || action === "启用账号")
     return (
       <p>
         确认{action} {target}？
@@ -122,6 +157,15 @@ export function AccountFields({
           autoComplete={action === "登录" ? "current-password" : "new-password"}
         />
       )}
+      {action === "登录" && (
+        <input
+          name="otp"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          placeholder="动态码（已绑定验证器时填写）"
+        />
+      )}
+      {action === "注册" && <Registration />}
       {["登录", "注册"].includes(action) && (
         <button
           type="button"

@@ -94,13 +94,11 @@ try {
   await field("category", "日志分析");
   await field("prompt", "统计事件数量");
   await field("answer", "2");
-  await page
-    .getByLabel("上传附件")
-    .setInputFiles({
-      name: "events.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("one\ntwo"),
-    });
+  await page.getByLabel("上传附件").setInputFiles({
+    name: "events.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("one\ntwo"),
+  });
   await page.getByText(/events.txt/).waitFor();
   await click("保存题目");
   await page.getByText("事件日志", { exact: true }).waitFor();
@@ -144,6 +142,28 @@ try {
       fullPage: true,
     });
   }
+  const visitor = await browser.newContext();
+  const denied = await visitor.request.post(
+    "http://127.0.0.1:15173/api/access/add",
+    { data: { name: "audit_demo" } },
+  );
+  if (denied.status() !== 403) throw Error("Expected access denial");
+  await visitor.close();
+  await click("审计日志");
+  await page.getByLabel("请求结果").selectOption("denied");
+  await page
+    .locator(".audit-line")
+    .filter({ hasText: "audit_demo" })
+    .getByText("权限拒绝 · 403")
+    .waitFor();
+  await page.getByLabel("请求结果").selectOption("all");
+  await page
+    .locator(".audit-line")
+    .filter({ hasText: "登录" })
+    .first()
+    .waitFor();
+  if (process.env.AUDIT_PREVIEW)
+    await page.screenshot({ path: process.env.AUDIT_PREVIEW, fullPage: true });
   await click("账号与权限");
   await click("＋ 新建账号");
   await credentials("alice");
@@ -252,6 +272,100 @@ try {
   await file;
   await click("赛事管理");
   await phase("开放赛后复现");
+  await click("alice");
+  await click("确认");
+  await click("登录 / 注册");
+  await credentials("admin");
+  await click("登录");
+  await click("管理工作台");
+  await click("环境管理");
+  await page.getByRole("heading", { name: "等待队列", exact: true }).waitFor();
+  await click("公共题库");
+  for (const [title, category, kind] of [
+    ["记录归类", "日志分析", ""],
+    ["日志分析实验室", "日志分析", "logs"],
+    ["安全配置检查", "安全配置", "config"],
+    ["事件时间线还原", "应急响应", "timeline"],
+  ]) {
+    await click("＋ 新建公共题目");
+    await field("title", title);
+    await field("category", category);
+    await field(
+      "prompt",
+      kind
+        ? "启动环境后阅读模拟数据，按提示完成本次练习。"
+        : "本次模拟审计记录共 10 条，其中 3 条失败。成功的有几条？",
+    );
+    if (kind) await page.locator('select[name="kind"]').selectOption(kind);
+    else await field("answer", "7");
+    await click("保存题目");
+    const row = page.locator(".library article").filter({ hasText: title });
+    page.once("dialog", (d) => d.accept());
+    await row.getByText("发布练习", { exact: true }).click();
+    await row.getByText("下架", { exact: true }).waitFor();
+  }
+  await act("题库");
+  await player.getByRole("button", { name: "记录归类", exact: true }).click();
+  await act("收藏");
+  await player.getByLabel("练习答案").fill("7");
+  await act("提交答案");
+  await player.getByText(/回答正确，已记录/).waitFor();
+  await act("← 返回题库");
+  await player.getByText("4 题", { exact: false }).first().waitFor();
+  if (process.env.TRAIN_PREVIEW)
+    await player.screenshot({
+      path: process.env.TRAIN_PREVIEW,
+      fullPage: true,
+    });
+  await act("打开日志分析实验室");
+  await player.getByText(/环境服务暂不可用/).waitFor();
+  // Temporary DB only. This driver exercises UI transitions without enabling a fallback in production.
+  const driver = spawn(
+    "python",
+    [
+      "-c",
+      "from backend.test_training import Simulator; from backend.worker import tick; import time; engine=Simulator()\\nwhile True: tick(engine); time.sleep(.25)".replaceAll(
+        "\\n",
+        "\n",
+      ),
+    ],
+    {
+      cwd: "..",
+      env: {
+        ...process.env,
+        DB: join(folder, "test.db"),
+        ADMIN_PASSWORD: password,
+      },
+      stdio: ["ignore", "ignore", "inherit"],
+    },
+  );
+  try {
+    await act("启动环境 · 30 分钟");
+    const material = player.locator(".lab pre");
+    await material.waitFor();
+    await act("续期 15 分钟");
+    await player.getByText(/已续期 1/).waitFor();
+    await player.evaluate(() => window.scrollTo(0, 0));
+    await player.waitForTimeout(350);
+    if (process.env.TRAIN_PREVIEW)
+      await player.screenshot({
+        path: process.env.TRAIN_PREVIEW.replace("Practice.png", "Lesson.png"),
+        fullPage: true,
+      });
+    const answer = (await material.innerText())
+      .split("\n")
+      .filter((s) => s.endsWith("ERROR")).length;
+    await player.getByLabel("练习答案").fill(String(answer));
+    await act("提交答案");
+    await player.getByText(/回答正确，已记录/).waitFor();
+    await player.locator(".lab").getByText("已关闭").waitFor();
+  } finally {
+    if (driver.exitCode === null) {
+      const exit = new Promise((r) => driver.once("exit", r));
+      driver.kill();
+      await exit;
+    }
+  }
   console.log("Browser PASS");
 } finally {
   await browser?.close();

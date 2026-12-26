@@ -19,6 +19,7 @@ export type Summary = {
   team: string | null;
 };
 export type Game = Pick<Summary, "id" | "title" | "description" | "phase"> & {
+  labs: Record<number, string>;
   judge: boolean;
   rule: {
     mode: "team" | "solo";

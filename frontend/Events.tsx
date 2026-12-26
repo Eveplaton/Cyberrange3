@@ -284,6 +284,7 @@ export function Arena({
               >
                 <span>
                   {cat}
+                  {g.labs[i] ? " · Docker" : ""}
                   <b>{points} pts</b>
                 </span>
                 <h3>{title}</h3>

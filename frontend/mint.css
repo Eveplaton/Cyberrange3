@@ -14,8 +14,7 @@ header {
   position: sticky;
   top: 0;
   z-index: 6;
-  background: #ffffffdb;
-  backdrop-filter: blur(22px);
+  background: #fffffff7;
 }
 main,
 nav,
@@ -206,6 +205,36 @@ select:focus {
   aspect-ratio: 1;
   filter: drop-shadow(0 22px 18px #047d6430);
 }
+.render-mode {
+  position: absolute;
+  right: 8%;
+  bottom: 8%;
+  pointer-events: auto;
+  font-size: 12px;
+  padding: 6px 12px;
+  color: #08634d;
+  background: #ffffffdb;
+  border: 1px solid #cdded8;
+  border-radius: 20px;
+}
+@media (prefers-reduced-motion: reduce), (max-width: 760px) {
+  .render-mode {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 761px) {
+  .glass.drift {
+    animation: drift 4s ease-in-out infinite alternate;
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateY(-5px);
+  }
+  to {
+    transform: translateY(5px);
+  }
+}
 .glass canvas,
 .glass img {
   width: 100%;
@@ -377,8 +406,7 @@ select:focus {
 }
 .shade {
   z-index: 20;
-  backdrop-filter: blur(7px);
-  background: #072f274f;
+  background: #072f2766;
 }
 form {
   padding: 32px;
