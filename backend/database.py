@@ -13,6 +13,12 @@ permissions = [
     "发布练习",
     "管理环境",
     "查看资源监控",
+    "批量导入",
+    "删除题目",
+    "删除赛事",
+    "管理回收站",
+    "管理镜像",
+    "查看拓扑",
 ]
 
 
@@ -31,6 +37,14 @@ with db() as c:
     c.executescript("""
 
     begin immediate;
+    create table if not exists trash(id integer primary key autoincrement,kind text,ref integer,title text,previous text,actor text,at int default(unixepoch()),unique(kind,ref));
+    create table if not exists batches(token text primary key,actor text,hash text,expires int);
+    create table if not exists bindings(kind text primary key,tag text);
+    create table if not exists inventory(tag text primary key,digest text,size int,compatible text,seen int);
+    create table if not exists operations(id integer primary key autoincrement,actor text,action text,tag text,kind text,digest text,state text default 'pending',at int default(unixepoch()));
+    create table if not exists telemetry(minute int primary key,cpu real,memory real,disk real,active int);
+    create table if not exists snapshots(id integer primary key,at int,data text);
+    create table if not exists launches(id integer primary key,tag text,digest text);
     create table if not exists security(key text primary key,value text);
     create table if not exists challenges(id text primary key,answer text,expires integer);
     create table if not exists denied(ip text primary key,until integer);
@@ -146,7 +160,9 @@ with db() as c:
 
 def labels(c):
     result = {p: p for p in permissions}
-    for i, title in c.execute("select id,title from events"):
+    for i, title in c.execute(
+        "select id,title from events where id not in (select ref from trash where kind='event')"
+    ):
         result[f"event:{i}"] = f"管理赛事 · {title}"
     return result
 

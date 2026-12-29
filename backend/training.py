@@ -45,7 +45,7 @@ def publish(item: int, r: Request, data: dict):
                     """select 1 from (select event,task,item from origins union all
                 select event,task,item from saved_sources) o join events e on o.event=e.id
                 join questions q on q.event=o.event and q.id=o.task
-                where o.item=? and q.deleted=0 and e.phase not in ('已结束','复现中')""",
+                where e.id not in (select ref from trash where kind='event') and o.item=? and q.deleted=0 and e.phase not in ('已结束','复现中')""",
                     (item,),
                 ).fetchone(),
                 "题目关联未结束的赛事，暂不可发布",
@@ -213,6 +213,14 @@ def scope(c, r, event, task):
     return me, "review" if phase == "复现中" else "match", 0, row[0]
 
 
+def queue_position(c, mode, i):
+    return c.execute(
+        """select count(*) from labs where status='queued' and
+            ((mode='match')>? or ((mode='match')=? and id<=?))""",
+        (mode == "match", mode == "match", i),
+    ).fetchone()[0]
+
+
 def status(c, event, task, owner, mode, v, now, kind):
     c.row_factory = sqlite3.Row
     row = c.execute(
@@ -221,14 +229,78 @@ def status(c, event, task, owner, mode, v, now, kind):
     ).fetchone()
     info = dict(row) if row else {"status": "idle"}
     if row and row["status"] == "queued":
-        info["position"] = c.execute(
-            """select count(*) from labs where status='queued' and
-            ((mode='match')>? or ((mode='match')=? and id<=?))""",
-            (mode == "match", mode == "match", row["id"]),
-        ).fetchone()[0]
+        info["position"] = queue_position(c, mode, row["id"])
     if info["status"] != "running" or info["expires"] <= now or not online(c):
         info.pop("material", None)
     return dict(**info, enabled=bool(available(c, kind)), online=online(c), now=now)
+
+
+@router.get("/environments")
+def mine(r: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    with db() as c:
+        user, _ = identity(c, r)
+        require(user)
+        now = sync(c)
+        ready = online(c)
+        rows = c.execute(
+            f"""select l.id,l.event,l.task,l.owner,l.mode,l.version,l.kind,l.status,
+            l.expires,l.renewals,e.title,q.title,ru.mode from labs l
+            left join events e on l.event=e.id
+            left join rules ru on ru.event=e.id
+            left join questions q on l.event=q.event and l.task=q.id and q.deleted=0
+            where l.status in {LIVE} and (l.expires is null or l.expires>?)
+            and ((l.event=0 and l.owner=?) or (l.event>0 and exists(
+            select 1 from members m where m.event=l.event and m.name=l.owner and m.login=?)))
+            order by l.id desc""",
+            (now, user, user),
+        ).fetchall()
+        result = []
+        for (
+            i,
+            event,
+            task,
+            owner,
+            mode,
+            v,
+            kind,
+            state,
+            expires,
+            renewals,
+            name,
+            title,
+            rule,
+        ) in rows:
+            try:
+                if scope(c, r, event, task) != (owner, mode, v, kind):
+                    continue
+                if not event:
+                    title = release(c, task)[1]["title"]
+                if not title:
+                    continue
+            except HTTPException as exc:
+                if exc.status_code not in (400, 403, 404):
+                    raise
+                continue
+            position = None
+            if state == "queued":
+                position = queue_position(c, mode, i)
+            result.append(
+                dict(
+                    id=i,
+                    event=event,
+                    task=task,
+                    title=title,
+                    mode=mode,
+                    eventName=name,
+                    team=owner if rule == "team" else None,
+                    status=state,
+                    position=position,
+                    expires=expires,
+                    renewals=renewals,
+                )
+            )
+        return dict(now=now, online=ready, rows=result)
 
 
 @router.get("/environments/{event}/{task}")
@@ -242,7 +314,11 @@ def get_lab(event: int, task: int, r: Request, response: Response):
 
 @router.post("/environments/{event}/{task}/{action}")
 def action(
-    event: int, task: int, action: Literal["start", "renew", "close"], r: Request
+    event: int,
+    task: int,
+    action: Literal["start", "renew", "close"],
+    r: Request,
+    instance: int | None = None,
 ):
     with db() as c:
         now = sync(c)
@@ -251,6 +327,8 @@ def action(
             f"select id,task,mode,version,status,renewals,expires from labs where event=? and owner=? and status in {LIVE}",
             (event, owner),
         ).fetchone()
+        if instance is not None:
+            check(row and row[0] == instance, "环境已变更，请刷新后重试")
         if row:
             check(row[1:4] == (task, mode, v), "已有其他环境，请先关闭或等待回收")
             r.state.audit_target += f" · 实例 #{row[0]}"
@@ -330,6 +408,7 @@ def admin(r: Request, response: Response):
 def force(i: int, r: Request):
     with db() as c:
         require("管理环境" in identity(c, r)[1])
+        check(online(c), "调度离线")
         r.state.audit_target = f"实例 #{i}"
         check(
             c.execute(
@@ -343,7 +422,8 @@ def force(i: int, r: Request):
 @router.post("/admin/images/{tag}")
 def toggle_image(tag: str, data: dict, r: Request):
     with db() as c:
-        require("管理环境" in identity(c, r)[1])
+        check(online(c), "调度离线")
+        require("管理镜像" in identity(c, r)[1])
         r.state.audit_target = tag[:80]
         check(tag in IMAGES.values() and type(data.get("enabled")) == bool, "无效镜像")
         c.execute("update images set enabled=? where tag=?", (data["enabled"], tag))

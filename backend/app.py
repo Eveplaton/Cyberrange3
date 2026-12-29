@@ -23,6 +23,10 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None,
 )
+from . import management, resources
+
+app.include_router(management.router, prefix="/api")
+app.include_router(resources.router, prefix="/api/admin")
 app.include_router(router, prefix="/api")
 app.add_middleware(audit.AuditMiddleware)
 app.include_router(training.router, prefix="/api", tags=["训练与环境"])

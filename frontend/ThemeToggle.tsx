@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
-import "./theme.css";
 
 const key = "cyberrange.theme";
 export function ThemeToggle() {
@@ -11,7 +10,7 @@ export function ThemeToggle() {
     document.documentElement.dataset.theme = next ? "dark" : "light";
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", next ? "#000000" : "#087c5e");
+      ?.setAttribute("content", next ? "#0d0e10" : "#087c5e");
     setDark(next);
   }
   useEffect(() => {
@@ -25,7 +24,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="theme-toggle"
+      className="icon theme-toggle"
       title={"切换到" + label}
       aria-label={"切换到" + label}
       onClick={() => {
@@ -36,7 +35,6 @@ export function ThemeToggle() {
       }}
     >
       {dark ? <Sun size={18} /> : <Moon size={18} />}
-      <span>{label}</span>
     </button>
   );
 }

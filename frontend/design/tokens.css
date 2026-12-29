@@ -1,0 +1,44 @@
+:root {
+  --gap: 24px;
+  --pad: 20px;
+  --radius: 12px;
+  --control: 8px;
+  --margin: 48px;
+  --max: 1280px;
+  --row: 52px;
+  --nav: 64px;
+  --anim: 160ms;
+  --columns: 12;
+}
+@media (min-width: 1600px) {
+  :root {
+    --max: 1440px;
+    --margin: 80px;
+  }
+}
+@media (max-width: 1279px) {
+  :root {
+    --gap: 20px;
+    --margin: 32px;
+  }
+}
+@media (max-width: 1023px) {
+  :root {
+    --gap: 16px;
+    --margin: 24px;
+    --columns: 8;
+  }
+}
+@media (max-width: 767px) {
+  :root {
+    --margin: 16px;
+    --pad: 16px;
+    --nav: 56px;
+    --columns: 4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --anim: 0ms;
+  }
+}

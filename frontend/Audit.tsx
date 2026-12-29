@@ -4,6 +4,21 @@ import { api } from "./api";
 import "./audit.css";
 
 const labels: Record<string, string> = {
+  "bank-trash": "删除公共题目",
+  "bank-archive": "批量归档",
+  "bank-copy": "复制题目",
+  "bank-category": "题目分类",
+  "event-trash": "删除赛事",
+  duplicate: "复制赛事",
+  restore: "恢复资源",
+  "import-preview": "导入预览",
+  "import-confirm": "确认导入",
+  "image-register": "镜像登记",
+  "image-refresh": "镜像同步",
+  "image-check": "镜像校验",
+  "image-unregister": "取消镜像登记",
+  "lab-extend": "延长实例",
+  "lab-cancel": "取消排队",
   security: "安全策略",
   "image-toggle": "镜像管理",
   "puzzle-check": "验证解谜",

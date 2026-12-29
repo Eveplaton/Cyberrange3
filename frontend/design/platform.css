@@ -1,0 +1,668 @@
+/* Shared surfaces for competition, accounts and operational tools */
+:root {
+  --lime: var(--accent);
+  --raised: var(--sub);
+  --panel: var(--surface);
+}
+.consolePage {
+  padding: 0;
+}
+main,
+.work,
+.work main,
+.train,
+.panel,
+.library,
+article,
+fieldset,
+.toolbar > * {
+  min-width: 0;
+}
+h1,
+h2,
+h3,
+b,
+summary,
+article,
+.description,
+.preview,
+code,
+.envRow > div,
+.recentRow,
+.work main {
+  overflow-wrap: anywhere;
+}
+button:not(
+  .room-board button,
+  .btn,
+  .icon,
+  .profile,
+  .link,
+  .orbitNode,
+  .navgroup button,
+  .bottom button,
+  .tabs button,
+  .links button,
+  .task,
+  .problemTitle,
+  .adminLink
+) {
+  padding: 7px 12px;
+  min-height: 36px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+:is(.toolbar, article, .panel, .shade, .box34, .security32, .rail34, .mineBody)
+  button:not(.green, .danger):enabled:hover,
+button.active {
+  background: var(--tint);
+  color: var(--ink);
+}
+.green,
+.green:enabled:hover,
+.mineLabs a.green {
+  background: var(--accent);
+  color: var(--on);
+  display: inline-flex;
+  justify-content: center;
+  border-radius: var(--control);
+  font-weight: 550;
+}
+.green:enabled:hover {
+  filter: brightness(0.94);
+}
+.right {
+  margin-left: auto;
+}
+.toolbar,
+article,
+.rowTitle,
+.numbers,
+.podium {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block: 14px;
+}
+.toolbar input:not([type="checkbox"]),
+.toolbar select {
+  max-width: min(100%, 310px);
+  width: auto;
+  flex: 0 1 auto;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  accent-color: var(--accent);
+  flex: none;
+}
+textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+.toolbar .green {
+  min-height: 36px;
+}
+.toolbar label,
+article label,
+.shade label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+article,
+.panel,
+.numbers,
+.podium > div,
+.panel.entry,
+.library,
+.reports,
+.lab,
+.mineCard {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--pad);
+}
+article,
+.entry article,
+.library article,
+.reports article {
+  font-size: 13px;
+  padding: 6px 14px;
+  min-height: 44px;
+  margin: 6px 0;
+  background: var(--surface);
+}
+article.solved {
+  background: var(--tint);
+}
+article b,
+.mineBar b {
+  font-size: 12px;
+  background: var(--tint);
+  color: var(--ink);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+article strong {
+  font-size: 14px;
+}
+.panel {
+  margin: 16px 0;
+}
+.panel :is(h2, h3),
+.lab h3,
+.chart,
+.work main > h3 {
+  margin-block: 12px;
+}
+.panel p,
+form p,
+.preview p,
+.description {
+  margin: 10px 0;
+}
+.panel a,
+.materials a,
+.reports a,
+.attachments label,
+.rules legend,
+.attachments legend,
+.mineLabs a,
+.eyebrow,
+.mineBar .urgent {
+  color: var(--ink);
+}
+.panel a.green {
+  color: var(--on);
+}
+.preview,
+.description {
+  font-size: 16px;
+  line-height: 28px;
+}
+.preview pre,
+pre {
+  overflow: auto;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.preview code,
+.room-side code {
+  padding: 2px 4px;
+}
+.preview table {
+  display: block;
+  overflow: auto;
+}
+.preview img {
+  max-width: 100%;
+}
+details {
+  margin: 12px 0;
+}
+summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
+.schedule {
+  margin: 8px 0 0;
+}
+.badge:has(.clock) {
+  padding: 6px 12px;
+  font-size: 14px;
+}
+.tabs {
+  scrollbar-width: thin;
+}
+.task {
+  white-space: normal;
+  text-align: left;
+  align-items: stretch;
+  justify-content: space-between;
+}
+.task small {
+  color: var(--muted);
+}
+.task.solved small {
+  color: var(--ink);
+}
+.group {
+  margin-top: 22px;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0;
+}
+.steps div {
+  border-top: 3px solid var(--line);
+  padding: 8px 0;
+  color: var(--muted);
+}
+.steps .here {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.numbers,
+.podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.numbers strong,
+.podium strong {
+  display: block;
+  font-size: 22px;
+  line-height: 32px;
+}
+.chart > svg {
+  width: 100%;
+  display: block;
+  fill: var(--muted);
+  font-size: 12px;
+}
+.chart path:not([fill]) {
+  stroke: var(--line);
+}
+.chart i {
+  height: 10px;
+  width: 10px;
+}
+:is(.rules, .fields) label,
+.empty {
+  color: var(--muted);
+}
+.rules,
+.attachments {
+  border-color: var(--line);
+}
+.feedback:not(:empty),
+[role="alert"] {
+  background: var(--tint);
+  color: var(--ink);
+}
+.shade {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: #071b1866;
+  backdrop-filter: blur(4px);
+  padding: 12px;
+}
+body:has(.shade) {
+  overflow: hidden;
+}
+.shade > form {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  width: min(458px, 100vw - 24px);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 24px;
+  border-radius: 16px;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.shade > form:has(.rules) {
+  width: min(660px, 100vw - 24px);
+}
+.shade.taskSheet {
+  padding: 0;
+  place-items: stretch end;
+}
+.taskSheet > form {
+  width: min(600px, 100vw);
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  padding: 28px;
+}
+.taskSheet > form.report {
+  min-width: 0;
+  width: min(720px, 100vw);
+}
+.shade form > h2 {
+  margin: 6px 0 16px;
+}
+.shade form > :is(input, textarea, label, select),
+.panel form > input,
+.panel > input {
+  margin-block: 6px;
+}
+.shade form > button:not(.close) {
+  display: inline-flex;
+  margin: 10px 4px 0 0;
+}
+.shade form > .green {
+  float: right;
+}
+.shade form > button.close {
+  float: right;
+  font-size: 22px;
+  line-height: 22px;
+  width: 36px;
+  height: 36px;
+}
+.authArt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.authArt img {
+  display: none;
+}
+.authArt .brand {
+  pointer-events: none;
+}
+.shade fieldset input:not([type="checkbox"]) {
+  width: 100%;
+}
+.practice-split > .panel {
+  margin: 0;
+}
+.practice-split .lab {
+  margin-top: 0;
+}
+.category,
+.level {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  display: inline-block;
+  vertical-align: middle;
+}
+.level.d专家 {
+  background: var(--red);
+  color: var(--danger);
+}
+.qrow .problemTitle {
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  min-width: 0;
+  color: var(--text);
+  gap: 10px;
+}
+.qrow .problemTitle:hover {
+  color: var(--accent);
+}
+.qrow .docker {
+  flex: none;
+}
+.recentRow > *:not(b),
+.envRow > *:not(div) {
+  flex: none;
+}
+.recentRow > b {
+  min-width: 0;
+}
+.feature h2 {
+  max-width: 100%;
+  text-shadow: 0 1px 6px #001d14;
+}
+.labs > p,
+.recent > p {
+  padding: 24px 0;
+}
+.labs p a {
+  color: var(--accent);
+}
+.mineLabs {
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+.mineBar {
+  gap: 6px;
+}
+.mineCard h3 {
+  font-size: 16px;
+}
+.room {
+  margin: auto;
+  width: min(1100px, 100% - 2 * var(--margin));
+}
+.room-nav button.topLabs {
+  display: flex;
+}
+.tb33 h1 {
+  font-size: 28px;
+}
+.tb33 .panel,
+.box34 {
+  border-radius: var(--radius);
+}
+.quick33,
+.mineBody {
+  background: var(--bg);
+  color: var(--text);
+}
+.stage33 {
+  background: var(--sub);
+  border: 1px solid var(--line);
+}
+.bar33,
+.invite33 {
+  gap: 8px;
+}
+.tb33 textarea {
+  min-height: 144px;
+}
+@media (max-width: 1023px) {
+  nav .links {
+    gap: 14px;
+  }
+  nav .links button {
+    font-size: 13px;
+  }
+  nav .row.push {
+    gap: 4px;
+  }
+  nav .topLabs span:first-of-type {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  main.frame {
+    padding-bottom: 30px;
+  }
+  .consolePage .work main {
+    padding-bottom: 32px;
+  }
+  .shade > form {
+    padding: 16px;
+  }
+  .taskSheet > form {
+    width: 100vw;
+  }
+  .qrow .problemTitle:after {
+    position: absolute;
+    content: "";
+    inset: 0 56px 0 0;
+  }
+  .steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .toolbar {
+    gap: 6px;
+  }
+  .toolbar select,
+  .toolbar input {
+    max-width: 100%;
+  }
+  .numbers,
+  .podium {
+    gap: 6px;
+  }
+  .numbers strong,
+  .podium strong {
+    font-size: 16px;
+  }
+  .podium > div {
+    padding: 10px;
+  }
+  .room-nav button.topLabs span {
+    display: inline;
+  }
+  .work header .row {
+    gap: 5px;
+  }
+  h1 {
+    overflow-wrap: anywhere;
+  }
+  .lobby .row {
+    max-width: 100%;
+  }
+  .lobby .tabs {
+    gap: 14px;
+    justify-content: flex-start;
+  }
+  .practice-split {
+    gap: 16px;
+  }
+  .recentRow {
+    gap: 8px;
+  }
+  .recentRow .push {
+    display: none;
+  }
+}
+@media (min-width: 901px) {
+  .cards:has(> .eventCard:nth-child(2):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .eventCard:only-child {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: minmax(300px, 34%) minmax(0, 1fr);
+  }
+  .eventCard:only-child .cover {
+    height: 100%;
+    min-height: 134px;
+  }
+  .eventCard:only-child .pad {
+    padding: 24px 32px;
+  }
+  .eventCard:only-child h3 {
+    font-size: 20px;
+    line-height: 28px;
+  }
+}
+.audit-line code,
+.rail34 code,
+.line34 code,
+.invite33 code {
+  padding: 2px 5px;
+}
+.schedule,
+.entry,
+.room .room-nav,
+.mineCard {
+  overflow-wrap: anywhere;
+}
+.jugs button i {
+  width: 100%;
+  border-radius: 0;
+}
+.sudoku input {
+  min-height: 0;
+}
+.work main,
+.work main .controls {
+  min-width: 0;
+}
+.work header > .row > b {
+  white-space: nowrap;
+}
+.admin .work header .profile {
+  flex: none;
+}
+@media (max-width: 520px) {
+  .work header > .row > b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .work header > .row {
+    gap: 4px;
+  }
+  .work header .profile svg {
+    display: none;
+  }
+}
+
+.category[data-category="安全配置"] {
+  background: var(--violet);
+  color: var(--purple);
+}
+.category[data-category="日志分析"] {
+  background: #e1f5fb;
+  color: #086480;
+}
+[data-theme="dark"] .category[data-category="日志分析"] {
+  background: #143745;
+  color: #90e0fa;
+}
+.category[data-category="数据分析"] {
+  background: #fbeafa;
+  color: #91327b;
+}
+[data-theme="dark"] .category[data-category="数据分析"] {
+  background: #432340;
+  color: #f5b1e7;
+}
+.category[data-category="应急响应"] {
+  background: #e9eaff;
+  color: #3e4b99;
+}
+[data-theme="dark"] .category[data-category="应急响应"] {
+  background: #31355b;
+  color: #c4caff;
+}
+.orbitNode {
+  max-width: 38%;
+  overflow: hidden;
+}
+.orbitNode .nodeName {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 9em;
+  width: auto;
+  height: auto;
+  background: none;
+  color: var(--text);
+  border-radius: 0;
+}
+@media (max-width: 900px) {
+  .orbitNode {
+    max-width: 32%;
+  }
+  .category {
+    padding-inline: 3px;
+    width: 62px;
+  }
+  .lobby > .between {
+    gap: 14px;
+  }
+}
+.bar33 label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.work main .title h1 {
+  overflow-wrap: anywhere;
+}

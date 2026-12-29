@@ -1,0 +1,105 @@
+.mineLabs {
+  margin: 0 0 0 auto;
+  position: fixed;
+  inset: 0;
+  width: min(480px, 100%);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  border: 0;
+  background: #f4faf7;
+  color: #15382e;
+  overscroll-behavior: contain;
+}
+.mineLabs::backdrop {
+  background: #04150f69;
+  backdrop-filter: blur(3px);
+}
+.mineBody {
+  padding: 30px 24px;
+  min-height: 100%;
+  overflow-wrap: anywhere;
+}
+.mineBar,
+.mineActions,
+.mineLabs a,
+.mineBar strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mineBar {
+  justify-content: space-between;
+}
+.mineBar strong {
+  margin: 0;
+  font-size: 20px;
+  width: auto;
+  font-variant-numeric: tabular-nums;
+}
+.mineBar button:first-of-type {
+  margin-left: auto;
+}
+.mineCard {
+  padding: 20px;
+  margin-top: 16px;
+  border-radius: 18px;
+  background: white;
+  border: 1px solid #dcebe5;
+}
+.mineCard h3 {
+  margin: 12px 0;
+  font-size: 19px;
+}
+.mineBody p,
+.mineBody small {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.mineActions {
+  margin-top: 18px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mineLabs a,
+.mineActions button {
+  padding: 10px;
+  font-size: 13px;
+  text-decoration: none;
+  border-radius: 10px;
+}
+.mineLabs a {
+  color: #087657;
+}
+.mineLabs a.green {
+  color: white;
+}
+.mineEmpty {
+  margin: 15vh auto;
+  text-align: center;
+}
+.mineEmpty a {
+  justify-content: center;
+}
+.mineBar .urgent {
+  color: #e05e31;
+}
+[data-theme="dark"] .mineLabs {
+  background: #101013;
+  color: var(--text);
+}
+[data-theme="dark"] .mineCard {
+  background: #1b1b20;
+  border-color: #38383f;
+}
+[data-theme="dark"] .mineLabBtn i,
+[data-theme="dark"] .mineLabs a.green {
+  background: #bdf462;
+  color: #14200d;
+}
+@media (max-width: 380px) {
+  .mineBody {
+    padding: 18px 12px;
+  }
+}

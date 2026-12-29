@@ -27,7 +27,11 @@ def call(pool, i, path, value=None):
         return response.json()
 
 
+def mapping(c):
+    return {**IMAGES, **dict(c.execute("select kind,tag from bindings"))}
+
+
 def available(c, kind):
     return c.execute(
-        "select enabled and present from images where tag=?", (IMAGES[kind],)
+        "select enabled and present from images where tag=?", (mapping(c)[kind],)
     ).fetchone()[0]

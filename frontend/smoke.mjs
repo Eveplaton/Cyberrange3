@@ -50,7 +50,11 @@ try {
     },
   });
   await server.listen();
-  browser = await chromium.launch({ channel: "msedge", headless: true });
+  browser = await chromium.launch({
+    channel: "chrome",
+    args: ["--no-proxy-server", "--disable-crash-reporter"],
+    headless: true,
+  });
   const page = await browser.newPage();
   page.on("pageerror", console.error);
   page.setDefaultTimeout(8000);
@@ -107,6 +111,7 @@ try {
       path: process.env.PREVIEW + "/Library.png",
       fullPage: true,
     });
+  await click("赛事列表");
   await click("＋ 创建赛事");
   await field("minimum", "1");
   await field("title", "新生赛");
@@ -177,6 +182,7 @@ try {
   await page.getByLabel("新生裁判").check();
   await click("确认");
   await click("admin");
+  await click("退出登录");
   await click("确认");
   await click("登录 / 注册");
   await credentials("alice");
@@ -208,9 +214,9 @@ try {
   await player.locator("input[name=value]").fill("蓝队");
   await act("确认");
   await act("×");
-  await player.getByText("复制邀请码").waitFor();
+  await player.getByText("队伍邀请码").waitFor();
   await player.reload();
-  await player.getByText("复制邀请码").waitFor();
+  await player.getByText("队伍邀请码").waitFor();
   const phase = async (name) => {
     await click(name);
     await click("确认");
@@ -230,6 +236,9 @@ try {
   await page.getByText("审核已保存").waitFor();
   await click("赛事管理");
   await phase("立即开赛");
+  await player.locator(".card").filter({ hasText: "样本统计" }).waitFor();
+  await act("首页");
+  await player.getByText("继续比赛", { exact: true }).click();
   await player.locator(".card").filter({ hasText: "样本统计" }).click();
   await player.locator("input[name=value]").fill("3");
   await act("提交答案");
@@ -273,13 +282,16 @@ try {
   await click("赛事管理");
   await phase("开放赛后复现");
   await click("alice");
+  await click("退出登录");
   await click("确认");
   await click("登录 / 注册");
   await credentials("admin");
   await click("登录");
   await click("管理工作台");
-  await click("环境管理");
-  await page.getByRole("heading", { name: "等待队列", exact: true }).waitFor();
+  await click("资源概览");
+  await page
+    .getByRole("heading", { name: "最近调度事件", exact: true })
+    .waitFor();
   await click("公共题库");
   for (const [title, category, kind] of [
     ["记录归类", "日志分析", ""],
@@ -305,7 +317,7 @@ try {
     await row.getByText("下架", { exact: true }).waitFor();
   }
   await act("题库");
-  await player.getByRole("button", { name: "记录归类", exact: true }).click();
+  await player.locator(".problemTitle").filter({ hasText: "记录归类" }).click();
   await act("收藏");
   await player.getByLabel("练习答案").fill("7");
   await act("提交答案");
@@ -317,7 +329,10 @@ try {
       path: process.env.TRAIN_PREVIEW,
       fullPage: true,
     });
-  await act("打开日志分析实验室");
+  await player
+    .locator(".problemTitle")
+    .filter({ hasText: "日志分析实验室" })
+    .click();
   await player.getByText(/环境服务暂不可用/).waitFor();
   // Temporary DB only. This driver exercises UI transitions without enabling a fallback in production.
   const driver = spawn(
@@ -344,7 +359,13 @@ try {
     const material = player.locator(".lab pre");
     await material.waitFor();
     await act("续期 15 分钟");
-    await player.getByText(/已续期 1/).waitFor();
+    await player
+      .locator(".lab")
+      .getByText(/已续期 1/)
+      .waitFor();
+    await player.locator(".lab").getByText("我的环境").click();
+    await player.locator("dialog[open] .mineCard").first().waitFor();
+    await player.keyboard.press("Escape");
     await player.evaluate(() => window.scrollTo(0, 0));
     await player.waitForTimeout(350);
     if (process.env.TRAIN_PREVIEW)

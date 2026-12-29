@@ -1,3 +1,4 @@
+import { MyLabs } from "./MyLabs";
 import { lazy, Suspense } from "react";
 import "./work33.css";
 import { QuickTools, ToolsLocked } from "./QuickTools";
@@ -8,17 +9,34 @@ import { Attach, Files, Preview } from "./Library";
 import "./suite.css";
 import "@fontsource-variable/inter/index.css";
 import "@fontsource-variable/space-grotesk/index.css";
-import { Home, Brand, Desk } from "./Portal";
+import { Desk } from "./Portal";
+import { Home } from "./Home";
+import { Brand } from "./components/navigation/Brand";
+import { LogOut, LogIn, Wrench } from "lucide-react";
+
+import {
+  House,
+  BookOpen,
+  Trophy,
+  Box,
+  CircleUserRound,
+  PanelsTopLeft,
+  ChevronDown,
+} from "lucide-react";
+import type { List } from "./MyLabs";
+import { useCallback } from "react";
 import { Schedule, phases, effects } from "./Flow";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { CircleUserRound } from "lucide-react";
+
 import { api, type Access, type Summary, type Game } from "./api";
 import { AccountFields } from "./Users";
 import { Lobby, Arena } from "./Events";
-import "./style.css";
-import "./mint.css";
 import { ThemeToggle } from "./ThemeToggle";
+import "./design/layout.css";
+import "./design/pages.css";
+import "./design/platform.css";
+import "./design/arrival.css";
 
 const accounts: Record<string, string> = {
   修改密码: "password",
@@ -46,6 +64,9 @@ const actions: Record<string, string> = {
 function currentPage() {
   const hash = location.hash;
   if (hash === "#/tools") return -5;
+  if (/^#\/practice\/\d+$/.test(hash)) return -4;
+  const direct = hash.match(/^#\/events\/(\d+)\/task\/(\d+)$/);
+  if (direct) return Number(direct[1]);
   if (hash === "#/practice") return -4;
   if (hash === "#/events") return -2;
   if (hash === "#/mine") return -3;
@@ -56,6 +77,10 @@ function currentPage() {
   return id ? Number(id[1]) : 0;
 }
 function App() {
+  const [profile, menu] = useState<false | HTMLButtonElement>(false),
+    popup = useRef<HTMLDivElement>(null),
+    [feed, received] = useState<{ user: string | null; labs?: List }>();
+
   const [s, set] = useState<Access>(),
     [list, update] = useState<Summary[]>([]),
     [g, game] = useState<Game>();
@@ -65,6 +90,46 @@ function App() {
     [msg, tell] = useState(""),
     [offline, fail] = useState(false),
     [busy, lock] = useState(false);
+  useEffect(() => {
+    if (!profile) return;
+    const panel = popup.current!;
+    function outside(e: Event) {
+      if (
+        !panel.contains(e.target as Node) &&
+        !(profile as HTMLButtonElement).contains(e.target as Node)
+      )
+        menu(false);
+    }
+    const trigger = profile;
+    function keys(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        menu(false);
+        trigger.focus();
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const rows = Array.from(panel.querySelectorAll("button"));
+        const index = rows.indexOf(document.activeElement as HTMLButtonElement);
+        rows[
+          (index + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length
+        ]?.focus();
+      }
+    }
+    function dismiss() {
+      menu(false);
+    }
+    panel.querySelector("button")?.focus({ preventScroll: true });
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", keys);
+    window.addEventListener("resize", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", keys);
+      window.removeEventListener("resize", dismiss);
+    };
+  }, [profile]);
   function go(id: number) {
     location.hash =
       id > 0
@@ -84,6 +149,7 @@ function App() {
   }
   useEffect(() => {
     function navigate() {
+      menu(false);
       show("");
       setPage(currentPage());
       window.scrollTo(0, 0);
@@ -139,6 +205,12 @@ function App() {
       clearInterval(t);
     };
   }, [page]);
+  useEffect(() => {
+    const match = location.hash.match(/^#\/events\/(\d+)\/task\/(\d+)$/);
+    if (!match || !g || Number(match[1]) !== g.id || !s?.user) return;
+    history.replaceState(null, "", "#/events/" + g.id);
+    if (g.tasks.some((q) => q[5] === Number(match[2]))) open("题目", match[2]);
+  }, [g, s?.user]);
   const [prefill, fill] = useState("");
   useEffect(() => {
     const match = location.hash.match(
@@ -225,6 +297,49 @@ function App() {
       lock(false);
     }
   }
+  const pending = useRef(false);
+  pending.current = busy;
+  const user = s?.user || null;
+  const onLoad = useCallback((labs?: List) => received({ user, labs }), [user]);
+  useEffect(() => {
+    if (!user) received(undefined);
+    menu(false);
+  }, [user]);
+  useEffect(() => {
+    if (!modal) return;
+    const el = document.querySelector<HTMLElement>(".shade form");
+    if (!el) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const focusable = () =>
+      Array.from(
+        el.querySelectorAll<HTMLElement>(
+          "button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary",
+        ),
+      ).filter((x) => x.getClientRects().length);
+    const targets = focusable();
+    (targets.find((x) => x.matches("input,textarea")) || targets[0])?.focus({
+      preventScroll: true,
+    });
+    const handle = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
+      if (e.key === "Escape" && !pending.current) {
+        show("");
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = focusable();
+      const end = e.shiftKey ? items[0] : items.at(-1);
+      if (document.activeElement === end) {
+        e.preventDefault();
+        (e.shiftKey ? items.at(-1) : items[0])?.focus();
+      }
+    };
+    document.addEventListener("keydown", handle);
+    return () => {
+      document.removeEventListener("keydown", handle);
+      previous?.focus({ preventScroll: true });
+    };
+  }, [modal]);
   if (!s)
     return (
       <main>
@@ -244,62 +359,85 @@ function App() {
         g.judge ||
         g.done.includes(Number(target)) ||
         !["比赛中", "封榜中", "复现中"].includes(g.phase)));
+  const desk = page === -1 && manage;
+  const navItems: [number, string][] = [
+    [0, "首页"],
+    [-4, "题库"],
+    [-2, "比赛大厅"],
+    [-3, "我的比赛"],
+    ...(!locked ? [[-5, "工具箱"] as [number, string]] : []),
+  ];
+  const account = s.user ? (
+    <button
+      className="profile"
+      aria-label={s.user}
+      title={s.user}
+      aria-expanded={!!profile && !profile.closest(".bottom")}
+      aria-controls="accountMenu"
+      onClick={(e) =>
+        menu(profile === e.currentTarget ? false : e.currentTarget)
+      }
+    >
+      <span>{Array.from(s.user)[0].toUpperCase()}</span>
+      <ChevronDown />
+    </button>
+  ) : (
+    <button className="btn primary" onClick={() => open("登录")}>
+      登录 / 注册
+    </button>
+  );
+  const visit = (id: number) => {
+    menu(false);
+    if (id === -3 && !s.user) open("登录");
+    else go(id);
+  };
   return (
     <>
-      <header>
-        <nav>
-          <Brand />
-          <button className={page === 0 ? "active" : ""} onClick={() => go(0)}>
-            首页
-          </button>
-          <button
-            className={page === -4 ? "active" : ""}
-            onClick={() => go(-4)}
-          >
-            题库
-          </button>
-          <button
-            className={page === -2 || page > 0 ? "active" : ""}
-            onClick={() => go(-2)}
-          >
-            比赛大厅
-          </button>
-          <button
-            className={page === -3 ? "active" : ""}
-            onClick={() => (s.user ? go(-3) : open("登录"))}
-          >
-            我的比赛
-          </button>
-          {manage && (
-            <button
-              className={page === -1 ? "active" : ""}
-              onClick={() => go(-1)}
-            >
-              管理工作台
-            </button>
-          )}
-          {!locked && (
-            <button
-              className={page === -5 ? "active" : ""}
-              onClick={() => go(-5)}
-            >
-              工具箱
-            </button>
-          )}
-          <ThemeToggle />
-          <button
-            className="right"
-            onClick={() => open(s.user ? "退出登录" : "登录", s.user || "")}
-          >
-            <CircleUserRound size={18} />
-            {s.user || "登录 / 注册"}
-          </button>
-        </nav>
-      </header>
-      <main>
+      {!desk && (
+        <header>
+          <nav className="frame">
+            <Brand />
+            <div className="links">
+              {navItems.map(([id, title]) => (
+                <button
+                  key={id}
+                  aria-current={
+                    page === id || (id === -2 && page > 0) ? "page" : undefined
+                  }
+                  onClick={() => visit(id)}
+                >
+                  {title}
+                </button>
+              ))}
+            </div>
+            <div className="row push">
+              {s.user && <MyLabs key={s.user} onLoad={onLoad} />}
+              <ThemeToggle />
+              {manage && (
+                <button
+                  className="row adminLink"
+                  aria-label="管理工作台"
+                  onClick={() => go(-1)}
+                >
+                  <PanelsTopLeft />
+                  管理
+                </button>
+              )}
+              {account}
+            </div>
+          </nav>
+        </header>
+      )}
+      <main className={desk ? "consolePage" : "frame"}>
         {offline && <p>连接中断，显示上次同步的数据</p>}
         {page === 0 ? (
-          <Home s={s} go={go} list={list} open={open} />
+          <Home
+            key={s.user}
+            user={s.user}
+            go={go}
+            list={list}
+            labs={feed?.user === user ? feed.labs : undefined}
+          />
         ) : page === -5 ? (
           locked ? (
             <div className="panel">当前参赛规则暂停提供内置工具箱。</div>
@@ -313,7 +451,19 @@ function App() {
             <Practice key={s.user} user={s.user} open={open} />
           </ToolsLocked.Provider>
         ) : page === -1 && manage ? (
-          <Desk s={s} list={list} go={go} open={open} />
+          <Desk
+            s={s}
+            list={list}
+            go={go}
+            open={open}
+            actions={
+              <>
+                <ThemeToggle />
+                {account}
+              </>
+            }
+            refresh={refresh}
+          />
         ) : page > 0 ? (
           g?.id === page ? (
             <Arena
@@ -339,13 +489,132 @@ function App() {
           />
         )}
       </main>
-      <footer>
-        <Brand />
-        <small>CYBERRANGE　 /　 校园网络安全竞赛平台</small>
-      </footer>
+      {!desk && (
+        <>
+          <footer className="frame between">
+            <small>Cyberrange　/　校园网络安全竞赛与实训平台</small>
+            <a className="link" href="#/events">
+              比赛大厅
+            </a>
+          </footer>
+          <div className="bottom">
+            {[House, BookOpen, Trophy, Box, CircleUserRound].map((Icon, i) => (
+              <button
+                key={i}
+                aria-current={
+                  (i === 0 && page === 0) ||
+                  (i === 1 && page === -4) ||
+                  (i === 2 && (page > 0 || page === -2))
+                    ? "page"
+                    : undefined
+                }
+                aria-expanded={
+                  i === 4
+                    ? !!profile && !!profile.closest(".bottom")
+                    : undefined
+                }
+                onClick={(e) =>
+                  i === 4
+                    ? menu(
+                        profile === e.currentTarget ? false : e.currentTarget,
+                      )
+                    : i === 3
+                      ? s.user
+                        ? window.dispatchEvent(new Event("labs-show"))
+                        : open("登录")
+                      : visit([0, -4, -2][i])
+                }
+              >
+                <Icon />
+                {["首页", "题库", "比赛", "环境", "我的"][i]}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {profile && (
+        <div
+          className={
+            "accountMenu" + (profile.closest(".bottom") ? " fromBottom" : "")
+          }
+          id="accountMenu"
+          role="group"
+          aria-label="个人菜单"
+          ref={popup}
+          style={{
+            right: Math.max(
+              12,
+              document.documentElement.clientWidth -
+                profile.getBoundingClientRect().right,
+            ),
+            ...(profile.closest(".bottom")
+              ? {
+                  bottom:
+                    innerHeight - profile.getBoundingClientRect().top + 10,
+                }
+              : { top: profile.getBoundingClientRect().bottom + 12 }),
+          }}
+        >
+          <div className="identity">
+            <span>{Array.from(s.user || "访")[0].toUpperCase()}</span>
+            <div>
+              <b>{s.user || "访客"}</b>
+              <small>
+                {s.user
+                  ? "已参加 " +
+                    list.filter((x) => x.registrationStatus === "已通过")
+                      .length +
+                    " 场比赛"
+                  : "登录后开始练习"}
+              </small>
+            </div>
+          </div>
+          <button onClick={() => visit(-3)}>
+            <Trophy />
+            我的比赛
+          </button>
+          {!locked && (
+            <button onClick={() => visit(-5)}>
+              <Wrench />
+              工具箱
+            </button>
+          )}
+          {manage && (
+            <button onClick={() => visit(desk ? 0 : -1)}>
+              <PanelsTopLeft />
+              {desk ? "返回前台" : "管理工作台"}
+            </button>
+          )}
+          <button
+            className={s.user ? "signOut" : ""}
+            onClick={() => {
+              menu(false);
+              open(s.user ? "退出登录" : "登录", s.user || "");
+            }}
+          >
+            {s.user ? (
+              <>
+                <LogOut />
+                退出登录
+              </>
+            ) : (
+              <>
+                <LogIn />
+                登录 / 注册
+              </>
+            )}
+          </button>
+        </div>
+      )}
       {modal && (
-        <div className={modal === "题目" ? "shade drawer" : "shade"}>
-          <form key={modal} onSubmit={submit} role="dialog">
+        <div className={modal === "题目" ? "shade taskSheet" : "shade"}>
+          <form
+            key={modal}
+            onSubmit={submit}
+            role="dialog"
+            aria-modal="true"
+            aria-label={modal}
+          >
             <button
               type="button"
               disabled={busy}

@@ -130,6 +130,14 @@ def run():
             )
             post(root, f"practice/{i}/publish", online=True, version=1)
             path = f"environments/0/{i}"
+            from .inventory import sample
+            from .worker import cli
+
+            images = ok(root.get("/api/admin/images"))["images"]
+            digest = next(x["digest"] for x in images if x["tag"] == IMAGES[k])
+            post(root, "admin/images/register", tag=IMAGES[k], kind=k, digest=digest)
+            tick(engine)
+            assert ok(root.get("/api/admin/images"))["tasks"][0]["state"] == "done"
             toggle = "admin/images/" + IMAGES[k]
             assert b.post("/api/" + toggle, json={"enabled": False}).status_code == 403
             post(root, toggle, enabled=False)
@@ -137,6 +145,15 @@ def run():
             post(root, toggle, enabled=True)
             lid = post(a, path + "/start")["id"]
             tick(engine)
+            sample(engine, cli)
+            snapshot = ok(root.get("/api/admin/topology"))
+            node = next(n for n in snapshot["rows"] if n["id"] == lid)
+            assert (
+                node["network"] == "none"
+                and node["digest"] == digest
+                and node["state"] == "running"
+            )
+            post(root, f"admin/containers/{lid}/actions", action="extend")
             url = f"/api/rooms/{lid}"
             p = ok(a.get(url))["problem"]
             assert b.get(url).status_code == 403 and "flag" not in p

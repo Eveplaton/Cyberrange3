@@ -99,62 +99,7 @@ def upload(r: Request, file: UploadFile, kind: str = "task", event: int = 0):
             )
         else:
             require(kind == "task" and "公共题库" in p)
-    name = filename(file.filename)
-    ext = Path(name).suffix.lower()
-    limit = (10 if kind == "pdf" else 30) * 1024**2
-    check(file.size and file.size <= limit, "文件为空或超出限制")
-    head = file.file.read(24)
-    file.file.seek(0)
-    signatures = {
-        ".png": b"\x89PNG\r\n\x1a\n",
-        ".jpg": b"\xff\xd8\xff",
-        ".jpeg": b"\xff\xd8\xff",
-        ".pdf": b"%PDF-",
-        ".pcap": (
-            b"\xd4\xc3\xb2\xa1",
-            b"\xa1\xb2\xc3\xd4",
-            b"\x4d\x3c\xb2\xa1",
-            b"\xa1\xb2\x3c\x4d",
-        ),
-    }
-    check(kind != "pdf" or ext == ".pdf", "报告只支持 PDF")
-    if ext in (".txt", ".csv"):
-        import codecs
-
-        decoder = codecs.getincrementaldecoder("utf-8")()
-        try:
-            while chunk := file.file.read(65536):
-                check(b"\0" not in chunk, "需要文本文件")
-                decoder.decode(chunk)
-            decoder.decode(b"", final=True)
-        except UnicodeError:
-            check(False, "请上传 UTF-8 文本")
-    elif ext == ".zip":
-        try:
-            with zipfile.ZipFile(file.file) as archive:
-                entries = archive.infolist()
-                check(
-                    len(entries) <= 2000
-                    and sum(i.file_size for i in entries) <= 256 * 1024**2,
-                    "压缩包展开后过大或条目过多",
-                )
-                for i in entries:
-                    path = i.filename.replace(chr(92), "/")
-                    check(
-                        not path.startswith("/")
-                        and ":" not in path
-                        and ".." not in path.split("/")
-                        and (i.external_attr >> 28) != 10,
-                        "压缩包内含不安全路径或链接",
-                    )
-        except (zipfile.BadZipFile, UnicodeError, ValueError):
-            check(False, "无效 ZIP")
-    else:
-        check(
-            ext in signatures and head.startswith(signatures[ext]),
-            "文件类型不支持或内容不符",
-        )
-    file.file.seek(0)
+    name = validate_file(file, kind)
     f = secrets.token_hex(20)
     storage.mkdir(parents=True, exist_ok=True)
     try:
@@ -209,7 +154,7 @@ def download(f: str, r: Request, event: int = 0, preview: bool = False):
                 and any(
                     f in json.loads(row[0])["files"]
                     for row in c.execute(
-                        "select body from editions join bank using(version) where item=id and (state='可用' or creator=? or ?='admin')",
+                        "select body from editions join bank using(version) where id not in (select ref from trash where kind='bank') and item=id and (state='可用' or creator=? or ?='admin')",
                         (user, user),
                     )
                 )
@@ -231,7 +176,7 @@ def download(f: str, r: Request, event: int = 0, preview: bool = False):
 
 def body(c, item):
     row = c.execute(
-        "select body,version,state,creator from bank join editions using(version) where id=? and item=id",
+        "select body,version,state,creator from bank join editions using(version) where id not in (select ref from trash where kind='bank') and id=? and item=id",
         (item,),
     ).fetchone()
     check(row, "题库记录不存在")
@@ -309,7 +254,7 @@ def listing(r: Request):
         require("公共题库" in p)
         result = []
         for item, creator, state, v, raw, at, n in c.execute(
-            """select id,creator,state,version,body,at,(select count(*) from origins o where o.item=b.id) from bank b join editions using(version) where id=item order by id desc"""
+            """select id,creator,state,version,body,at,(select count(*) from origins o where o.item=b.id) from bank b join editions using(version) where id not in (select ref from trash where kind='bank') and id=item order by id desc"""
         ):
             if state != "可用" and user not in ("admin", creator):
                 continue
@@ -333,6 +278,14 @@ def listing(r: Request):
                     version=v,
                     updated=at,
                     uses=n,
+                    linked=[
+                        dict(id=i, title=t, version=v)
+                        for i, t, v in c.execute(
+                            "select distinct e.id,e.title,o.version from origins o join events e on e.id=o.event where o.item=? and (e.owner=? or ?='admin' or e.id in (select cast(substr(perm,7) as integer) from roles join grants using(role) where login=? and perm like 'event:%'))",
+                            (item, user, user, user),
+                        )
+                    ],
+                    canTrash="删除题目" in p and user in ("admin", creator),
                     editable=user in ("admin", creator),
                 )
             )
@@ -460,3 +413,63 @@ def transfer(eid: int, data: dict, r: Request):
             )
             c.execute("insert or ignore into staff values(?,?)", (eid, creator))
         return "已更新赛事题目"
+
+
+def validate_file(file, kind):
+    name = filename(file.filename)
+    ext = Path(name).suffix.lower()
+    limit = (10 if kind == "pdf" else 30) * 1024**2
+    check(file.size and file.size <= limit, "文件为空或超出限制")
+    head = file.file.read(24)
+    file.file.seek(0)
+    signatures = {
+        ".png": b"\x89PNG\r\n\x1a\n",
+        ".jpg": b"\xff\xd8\xff",
+        ".jpeg": b"\xff\xd8\xff",
+        ".pdf": b"%PDF-",
+        ".pcap": (
+            b"\xd4\xc3\xb2\xa1",
+            b"\xa1\xb2\xc3\xd4",
+            b"\x4d\x3c\xb2\xa1",
+            b"\xa1\xb2\x3c\x4d",
+        ),
+    }
+    check(kind != "pdf" or ext == ".pdf", "报告只支持 PDF")
+    if ext in (".txt", ".csv"):
+        import codecs
+
+        decoder = codecs.getincrementaldecoder("utf-8")()
+        try:
+            while chunk := file.file.read(65536):
+                check(b"\0" not in chunk, "需要文本文件")
+                decoder.decode(chunk)
+            decoder.decode(b"", final=True)
+        except UnicodeError:
+            check(False, "请上传 UTF-8 文本")
+    elif ext == ".zip":
+        try:
+            with zipfile.ZipFile(file.file) as archive:
+                entries = archive.infolist()
+                check(
+                    len(entries) <= 2000
+                    and sum(i.file_size for i in entries) <= 256 * 1024**2,
+                    "压缩包展开后过大或条目过多",
+                )
+                for i in entries:
+                    path = i.filename.replace(chr(92), "/")
+                    check(
+                        not path.startswith("/")
+                        and ":" not in path
+                        and ".." not in path.split("/")
+                        and (i.external_attr >> 28) != 10,
+                        "压缩包内含不安全路径或链接",
+                    )
+        except (zipfile.BadZipFile, UnicodeError, ValueError):
+            check(False, "无效 ZIP")
+    else:
+        check(
+            ext in signatures and head.startswith(signatures[ext]),
+            "文件类型不支持或内容不符",
+        )
+    file.file.seek(0)
+    return name

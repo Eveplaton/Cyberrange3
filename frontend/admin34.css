@@ -1,0 +1,237 @@
+.desk {
+  --surface34: var(--surface);
+  --stroke34: var(--line);
+  --accent34: var(--ink);
+  --soft34: var(--tint);
+  --fg34: var(--text);
+  --muted34: var(--muted);
+}
+.box34,
+.rail34,
+.line34,
+.image34,
+.metrics34 {
+  font-size: 13px;
+  line-height: 1.65;
+  min-width: 0;
+}
+.box34 {
+  padding: 20px;
+  border: 1px solid var(--stroke34);
+  border-radius: 18px;
+  background: var(--surface34);
+  color: var(--fg34);
+  overflow-wrap: anywhere;
+  margin-bottom: 15px;
+}
+.box34 h3 {
+  font-size: 16px;
+  margin: 5px 0 14px;
+}
+.box34 :is(small, span),
+.ops34 small {
+  font-size: 12px;
+  color: var(--muted34);
+}
+.box34 :is(button, select, input),
+.rail34 :is(button, input, select) {
+  font-size: 13px;
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+  padding: 9px 12px;
+}
+.box34 input[type="checkbox"] {
+  width: 16px;
+  flex: none;
+}
+.rail34,
+.line34 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rail34 {
+  margin: 10px 0 16px;
+}
+.rail34 > input {
+  min-width: 100px;
+  flex: 1;
+}
+.rail34 a {
+  color: var(--accent34);
+  padding: 7px 15px;
+  background: var(--soft34);
+  border-radius: 8px;
+  text-decoration: none;
+}
+.rail34 > button:last-child {
+  margin-left: auto;
+}
+.line34,
+.image34 {
+  border-top: 1px solid var(--stroke34);
+  padding: 12px 0;
+}
+.box34 strong {
+  font-size: 14px;
+  width: auto;
+  overflow-wrap: anywhere;
+}
+.line34 > strong,
+.line34 > button:first-of-type {
+  margin-right: auto;
+}
+.line34 > button:only-of-type {
+  margin: 0;
+}
+.line34 progress {
+  width: min(46%, 340px);
+  accent-color: var(--accent34);
+}
+.drop34 {
+  border: 1px dashed var(--accent34);
+  border-radius: 15px;
+  cursor: pointer;
+  background: var(--soft34);
+  color: var(--accent34);
+  padding: 32px 14px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.drop34 input {
+  display: none;
+}
+.metrics34 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.metrics34 .box34 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 17px;
+  line-height: 1.4;
+}
+.metrics34 strong {
+  font-size: 24px;
+  display: block;
+}
+.metrics34 svg,
+.inspect34 > svg {
+  padding: 9px;
+  background: var(--soft34);
+  color: var(--accent34);
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+}
+.ops34 .ready34 {
+  color: var(--accent34);
+}
+.ops34 .bad34 {
+  color: #d55239;
+}
+.trend34 {
+  color: var(--accent34);
+  display: block;
+  height: 144px;
+  width: 100%;
+}
+.split34 {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.split34.detail34 {
+  grid-template-columns: minmax(0, 1fr) 224px;
+}
+.inspect34 {
+  position: sticky;
+  top: 90px;
+  max-height: calc(100dvh - 110px);
+  overflow: auto;
+}
+.graph34 {
+  padding: 12px;
+}
+.graph34 > svg {
+  display: block;
+  width: 100%;
+  min-height: 340px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  border-radius: 12px;
+  color: var(--accent34);
+  background: radial-gradient(var(--stroke34) 1px, transparent 1px) 0 0/16px
+    16px;
+}
+.graph34 rect {
+  stroke: var(--accent34);
+  fill: var(--surface34);
+  stroke-width: 1.6;
+}
+.graph34 g[data-key]:hover rect,
+.graph34 rect.sel34 {
+  fill: var(--soft34);
+  stroke-width: 3;
+}
+.graph34 text {
+  fill: var(--fg34);
+  text-anchor: middle;
+  pointer-events: none;
+  font-weight: 600;
+}
+.graph34 .rail34 {
+  gap: 4px;
+  margin: 4px 0;
+}
+@media (max-width: 1040px) {
+  .split34.detail34 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inspect34 {
+    position: static;
+  }
+  .inspect34:has(button:first-child) {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 18;
+    max-height: 62dvh;
+    box-shadow: 0 -10px 50px #0003;
+    margin: 0;
+  }
+}
+@media (max-width: 760px) {
+  .box34 {
+    padding: 13px;
+  }
+  .graph34 > svg {
+    min-height: 235px;
+  }
+  .metrics34 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .metrics34 .box34 {
+    padding: 12px;
+    gap: 7px;
+  }
+  .metrics34 strong {
+    font-size: 19px;
+  }
+  .metrics34 svg {
+    width: 30px;
+    height: 30px;
+    padding: 5px;
+  }
+}

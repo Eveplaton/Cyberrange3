@@ -15,7 +15,7 @@ import { api, type Open, type Asset } from "./api";
 import { Preview } from "./Library";
 import "./training.css";
 
-type Q = {
+export type Q = {
   id: number;
   title: string;
   version: number;
@@ -90,7 +90,7 @@ const states: Record<string, string> = {
 function when(t: number) {
   return new Date(t * 1000).toLocaleString("zh-CN", { hour12: false });
 }
-function useData<T>(path: string, period = 0) {
+export function useData<T>(path: string, period = 0) {
   const [data, set] = useState<T>(),
     [error, tell] = useState(""),
     [refresh, bump] = useState(0);
@@ -146,7 +146,11 @@ export function Lab({
     lock(true);
     tell("");
     try {
-      await api(path + "/" + op, {});
+      await api(
+        path + "/" + op + (op !== "start" && d?.id ? "?instance=" + d.id : ""),
+        {},
+      );
+      window.dispatchEvent(new Event("labs-change"));
       reload();
     } catch (e) {
       tell((e as Error).message);
@@ -161,6 +165,12 @@ export function Lab({
       <div className="toolbar">
         <Box size={18} />
         <b>{names[kind]}</b>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event("labs-show"))}
+        >
+          我的环境
+        </button>
         <small>{d ? states[d.status] : "连接中"}</small>
       </div>
       {d && !d.online && (
@@ -357,43 +367,6 @@ export function Monitor({ canClose }: { canClose: boolean }) {
     </div>
   );
 }
-export function Latest({ go }: { go: (id: number) => void }) {
-  const { data } = useData<Q[]>("practice");
-  if (!data?.length) return null;
-  return (
-    <div className="train">
-      <div className="rowTitle">
-        <div>
-          <div className="eyebrow">TRAINING</div>
-          <h2>最新题目</h2>
-        </div>
-        <button onClick={() => go(-4)}>
-          我的进度 · {data.filter((q) => q.passed).length}/{data.length}
-          <ArrowRight size={16} />
-        </button>
-      </div>
-      <div className="latest">
-        {data.slice(0, 3).map((q) => (
-          <button
-            key={q.id}
-            onClick={() => {
-              sessionStorage.setItem("selectedPractice", String(q.id));
-              go(-4);
-            }}
-          >
-            <small>
-              P{q.id}　{q.category} · {q.difficulty}
-            </small>
-            <b>{q.title}</b>
-            <small>
-              {q.kind ? "Docker 环境" : "静态题"} · {q.count} 人通过
-            </small>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 function DetailView({
   q,
   back,
@@ -442,10 +415,18 @@ function DetailView({
       ) : d.version !== q.version ? (
         <button onClick={refresh}>题目已更新，点击刷新</button>
       ) : (
-        <div className="practice-split">
+        <div className="split practice-split">
           <div className="panel">
             <div className="eyebrow">
-              P{q.id}　/　{q.category}　·　{q.difficulty}
+              P{q.id}　
+              <span
+                className="category"
+                title={q.category}
+                data-category={q.category}
+              >
+                {q.category}
+              </span>
+              　<span className={"level d" + q.difficulty}>{q.difficulty}</span>
             </div>
             <h2>{q.title}</h2>
             <QuickTools />
@@ -463,9 +444,9 @@ function DetailView({
                 </a>
               </p>
             ))}
-            {q.kind && <Lab task={q.id} kind={q.kind} />}
           </div>
           <div className="panel">
+            {q.kind && <Lab task={q.id} kind={q.kind} />}
             <div className="eyebrow">
               {q.passed ? "已完成" : "自主练习"} · {q.count} 人通过
             </div>
@@ -506,22 +487,33 @@ function DetailView({
 export function Practice({ user, open }: { user: string | null; open: Open }) {
   const { data, error, reload } = useData<Q[]>("practice");
   const [id, select] = useState(() =>
-      Number(sessionStorage.getItem("selectedPractice")),
+      Number(
+        location.hash.match(/^#\/practice\/(\d+)$/)?.[1] ??
+          sessionStorage.getItem("selectedPractice"),
+      ),
     ),
     [msg, tell] = useState(""),
     [page, to] = useState(0);
   const [filters, set] = useState({
-    category: "",
+    category: sessionStorage.getItem("cr.category") || "",
     difficulty: "",
     kind: "",
     state: "",
     query: "",
   });
   useEffect(() => {
+    sessionStorage.removeItem("cr.category");
+    if (user && location.hash.startsWith("#/practice/"))
+      history.replaceState(null, "", "#/practice");
     if (user) sessionStorage.removeItem("selectedPractice");
     else if (id) open("登录");
   }, [user]);
   if (!data) return <p>{error || "读取题库…"}</p>;
+  const categories = [
+    ...new Set(
+      [...data.map((q) => q.category), filters.category].filter(Boolean),
+    ),
+  ];
   const focused = data.find((q) => q.id === id);
   const done = data.filter((q) => q.passed).length;
   const state = (q: Q) =>
@@ -601,94 +593,130 @@ export function Practice({ user, open }: { user: string | null; open: Open }) {
         />
       ) : (
         <>
-          <div className="practice-head">
+          <div className="title between">
             <div>
-              <div className="eyebrow">PRACTICE　/　自主训练</div>
               <h1>题库</h1>
-              <small>
-                {user
-                  ? "练习记录独立保存，不计入比赛积分。"
-                  : "登录后可查看题面、收藏并开始练习。"}
-              </small>
+              <p>
+                共 {data.length} 道题目{" "}
+                {user ? " · 已完成 " + done + " 道" : " · 登录后可查看题面"}
+              </p>
             </div>
-            <div className="train-stats">
-              {[
-                ["全部题目", data.length],
-                ["已完成", done],
-                ["尝试过", data.filter((q) => q.passed === 0).length],
-                ["完成率", Math.round((100 * done) / (data.length || 1)) + "%"],
-              ].map(([a, b]) => (
-                <div key={a}>
-                  <small>{a}</small>
-                  <b>{b}</b>
-                </div>
-              ))}
-            </div>
+            <button
+              className="btn"
+              aria-pressed={filters.state === "已收藏"}
+              onClick={() => {
+                if (!user) return open("登录");
+                set({
+                  ...filters,
+                  state: filters.state === "已收藏" ? "" : "已收藏",
+                });
+                to(0);
+              }}
+            >
+              <Star />
+              我的收藏
+            </button>
           </div>
-          <div className="panel">
-            <div className="toolbar">
-              <Search size={17} />
+          <div className="controls">
+            <label className="find">
+              <Search />
               <input
                 type="search"
                 aria-label="搜索练习"
-                placeholder="题目名称、编号或标签"
+                placeholder="搜索题目、编号或标签"
                 value={filters.query}
                 onChange={(e) => {
                   set({ ...filters, query: e.target.value });
                   to(0);
                 }}
               />
-              {field("category", "分类", [
-                ...new Set(data.map((q) => q.category)),
-              ])}
-              {field("difficulty", "难度", [
-                "入门",
-                "简单",
-                "中等",
-                "困难",
-                "专家",
-              ])}
-              {field("kind", "类型", ["静态题", "Docker 环境"])}
-              {field("state", "状态", [
-                "未开始",
-                "尝试过",
-                "已完成",
-                "已收藏",
-                "近期练习",
-              ])}
-            </div>
-            <div className="problem heading">
-              <span>状态</span>
-              <span>编号</span>
-              <span>题目名称</span>
-              <span>分类</span>
-              <span>难度</span>
-              <span>通过人数</span>
+            </label>
+            {field("difficulty", "难度", [
+              "入门",
+              "简单",
+              "中等",
+              "困难",
+              "专家",
+            ])}
+            {field("kind", "类型", ["静态题", "Docker 环境"])}
+            {field("state", "状态", [
+              "未开始",
+              "尝试过",
+              "已完成",
+              "已收藏",
+              "近期练习",
+            ])}
+          </div>
+          <div className="tabs">
+            {["", ...categories].map((cat) => (
+              <button
+                key={cat}
+                aria-pressed={filters.category === cat}
+                onClick={() => {
+                  set({ ...filters, category: cat });
+                  to(0);
+                }}
+              >
+                {cat || "全部"}
+              </button>
+            ))}
+          </div>
+          <div className="surface table">
+            <div className="qrow head">
+              {[
+                "状态",
+                "编号",
+                "题目名称",
+                "方向",
+                "难度",
+                "通过人数",
+                "收藏",
+              ].map((label) => (
+                <span key={label}>{label}</span>
+              ))}
             </div>
             {visible.slice(index * 12, index * 12 + 12).map((q) => (
-              <div key={q.id} className="problem">
-                <span title={state(q)}>
+              <div className="qrow" key={q.id}>
+                <span
+                  className={"row s" + (q.passed === 0 ? "尝试中" : state(q))}
+                >
                   {q.passed ? (
-                    <CheckCircle2 size={18} />
+                    <CheckCircle2 />
                   ) : q.last ? (
-                    <Clock3 size={17} />
+                    <Clock3 />
                   ) : (
-                    <BookOpen size={17} />
+                    <BookOpen />
                   )}
+                  <span>{state(q)}</span>
                 </span>
                 <small>P{q.id}</small>
-                <button onClick={() => choose(q)}>
-                  {q.title}
-                  {q.kind && <em>Docker</em>}
+                <button className="row problemTitle" onClick={() => choose(q)}>
+                  <b>{q.title}</b>
+                  {q.kind && (
+                    <small className="row docker">
+                      <Box />
+                      Docker
+                    </small>
+                  )}
                 </button>
-                <span>{q.category}</span>
-                <small>{q.difficulty}</small>
-                <small>{q.count} 人</small>
-                <button aria-label={"收藏" + q.title} onClick={() => save(q)}>
-                  <Star size={16} fill={q.saved ? "currentColor" : "none"} />
-                </button>
-                <button aria-label={"打开" + q.title} onClick={() => choose(q)}>
-                  <ChevronRight size={16} />
+                <span
+                  className="category"
+                  title={q.category}
+                  data-category={q.category}
+                >
+                  {q.category}
+                </span>
+                <span className={"level d" + q.difficulty}>
+                  {q.difficulty || "未分级"}
+                </span>
+                <span>{q.count}</span>
+                <button
+                  className="icon star"
+                  aria-label={(q.saved ? "取消收藏" : "收藏") + q.title}
+                  aria-pressed={q.saved}
+                  onClick={() => save(q)}
+                >
+                  <Star fill={q.saved ? "currentColor" : "none"} />
                 </button>
               </div>
             ))}
@@ -700,7 +728,7 @@ export function Practice({ user, open }: { user: string | null; open: Open }) {
                   : "暂无公开练习，等待教师发布"}
               </div>
             )}
-            <div className="toolbar">
+            <div className="pager">
               <small>
                 共 {visible.length} 题 · 第 {index + 1} 页
               </small>

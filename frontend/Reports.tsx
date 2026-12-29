@@ -67,7 +67,7 @@ function Editor({
   }
   const current = writable ? pdf : v?.pdf;
   return (
-    <div className="shade drawer">
+    <div className="shade taskSheet">
       <form
         role="dialog"
         onSubmit={(e) => e.preventDefault()}

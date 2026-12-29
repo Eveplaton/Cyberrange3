@@ -2,14 +2,14 @@
   display: grid;
   gap: 14px;
   min-width: 0;
-  color: #173832;
+  color: var(--text);
   font-size: 13px;
 }
 .safe32 .card32,
 .safe32 > p {
-  background: #ffffffc9;
-  border: 1px solid #dcebe7;
-  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   padding: 18px;
   overflow-wrap: anywhere;
 }
@@ -19,7 +19,7 @@
 }
 .safe32 p,
 .safe32 small {
-  color: #456961;
+  color: var(--muted);
   line-height: 1.7;
 }
 .tiles32 {
@@ -34,8 +34,8 @@
 }
 .safe32 button,
 .verify32 button {
-  background: #e2f4ee;
-  color: #126a55;
+  background: var(--tint);
+  color: var(--ink);
   padding: 8px 12px;
   border-radius: 10px;
   font-size: 12px;
@@ -44,8 +44,8 @@
 }
 .safe32 button:hover,
 .safe32 [aria-pressed="true"] {
-  background: #117760;
-  color: white;
+  background: var(--accent);
+  color: var(--on);
 }
 .line32,
 .verify32,
@@ -57,7 +57,7 @@
 }
 .line32 {
   padding: 9px 0;
-  border-top: 1px solid #e2ebe7;
+  border-top: 1px solid var(--line);
   justify-content: space-between;
 }
 .safe32 input,
@@ -72,7 +72,7 @@
   position: sticky;
   top: 75px;
   z-index: 3;
-  background: #ecfff8;
+  background: var(--tint);
 }
 
 .desk .safe32 form {
@@ -91,11 +91,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: #456961;
+  color: var(--muted);
 }
 .safe32 .tiles32 .card32 {
-  background: linear-gradient(125deg, #e5f9f1, #fff);
-  border-color: #cdebe2;
+  background: var(--surface);
+  border-color: var(--line);
 }
 .safe32 .tiles32 .card32:first-child {
   background: #103e37;
@@ -105,5 +105,5 @@
   color: #c1ede0;
 }
 .safe32 .line32 span {
-  color: #59756f;
+  color: var(--muted);
 }

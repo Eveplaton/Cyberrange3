@@ -19,7 +19,7 @@
 }
 .room-nav a,
 .room-open {
-  color: #06785f;
+  color: var(--ink);
   text-decoration: none;
   font-weight: 600;
 }
@@ -34,8 +34,8 @@
 .room-board,
 .room-side {
   padding: clamp(20px, 3vw, 38px);
-  border: 1px solid #deebe6;
-  border-radius: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   min-width: 0;
 }
 .room-board {
@@ -59,11 +59,11 @@
   font: 600 12px monospace;
 }
 .room-side {
-  background: white;
+  background: var(--surface);
   align-self: start;
 }
 .room-side p {
-  color: #527369;
+  color: var(--muted);
   font-size: 14px;
   line-height: 1.7;
 }
@@ -76,7 +76,7 @@
 .room-side code {
   display: block;
   overflow-wrap: anywhere;
-  background: #e6faf1;
+  background: var(--tint);
   padding: 14px;
   border-radius: 12px;
   margin: 15px 0;
@@ -127,6 +127,8 @@
 }
 .jugs button i {
   position: absolute;
+  width: 100%;
+  border-radius: 0;
   bottom: 0;
   left: 0;
   right: 0;
@@ -181,7 +183,7 @@
   z-index: 1;
 }
 .image-list {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid #d8eae4;
   border-radius: 14px;
   padding: 15px;

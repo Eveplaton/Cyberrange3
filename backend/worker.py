@@ -41,15 +41,9 @@ class Docker:
     def inspect(self):
         if time.monotonic() - self.checked < 15 and self.checked:
             return
-        rows = []
-        for tag in set(IMAGES.values()):
-            try:
-                image_id = cli("image", "inspect", tag, "--format", "{{.Id}}")
-            except subprocess.CalledProcessError:
-                image_id = ""
-            rows.append((int(bool(image_id)), image_id, tag))
-        with db() as c:
-            c.executemany("update images set present=?, image_id=? where tag=?", rows)
+        from .inventory import collect
+
+        collect(cli)
         self.checked = time.monotonic()
 
     def clean(self, i):
@@ -58,7 +52,7 @@ class Docker:
             (d / "app.sock").unlink(missing_ok=True)
             d.rmdir()
 
-    def start(self, i, kind):
+    def start(self, i, kind, pinned=None):
         if kind not in IMAGES:
             raise ValueError("unknown app")
         name = self.prefix + str(i)
@@ -88,7 +82,7 @@ class Docker:
             "--cpus=0.5",
             "--log-driver=none",
             *extra,
-            IMAGES[kind],
+            pinned or IMAGES[kind],
             kind,
             timeout=20,
         )
@@ -173,6 +167,9 @@ def tick(engine):
             log(c, "lab-failed" if failed else "lab-recycled", i)
     if isinstance(engine, Docker):
         engine.inspect()
+        from .inventory import jobs
+
+        jobs(engine, LIMIT)
     with db() as c:
         if not isinstance(engine, Docker):
             c.execute("update images set present=1")
@@ -194,9 +191,21 @@ def tick(engine):
             c.execute("update labs set status='failed' where id=?", (i,))
             log(c, "lab-failed", i)
             return
+        if isinstance(engine, Docker):
+            from .images import mapping
+
+            tag = mapping(c)[kind]
+            pinned = c.execute(
+                "select image_id from images where tag=?", (tag,)
+            ).fetchone()[0]
+            c.execute("insert or replace into launches values(?,?,?)", (i, tag, pinned))
         c.execute("update labs set status='starting' where id=?", (i,))
     try:
-        data = engine.start(i, kind)
+        data = (
+            engine.start(i, kind, pinned)
+            if isinstance(engine, Docker)
+            else engine.start(i, kind)
+        )
         with db() as c:
             if c.execute(
                 """update labs set status='running',expires=unixepoch()+1800,material=?,digest=?
@@ -231,7 +240,13 @@ def main():
                             "update labs set memory=?,cpu=? where id=?",
                             [(m, p, i) for i, (m, p) in samples.items()],
                         )
-                    next_sample = time.monotonic() + 12
+                    from .inventory import sample
+
+                    try:
+                        sample(engine, cli)
+                    except Exception:
+                        logging.exception("资源采样失败")
+                    next_sample = time.monotonic() + 5
             except Exception:
                 logging.exception("Docker worker unavailable")
                 with db() as c:

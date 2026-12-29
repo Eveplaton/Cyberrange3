@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 420">
+  <defs>
+    <path id="flare" d="M0 -8Q1 -1 8 0Q1 1 0 8Q-1 1 -8 0Q-1 -1 0 -8"/>
+  </defs>
+  <g opacity=".65">
+    <use href="#flare" transform="translate(24 198) scale(.85)" fill="#9480ef"/>
+    <use href="#flare" transform="translate(158 324) scale(.6)" fill="#10b994"/>
+    <use href="#flare" transform="translate(300 106) scale(.7)" fill="#9383fe"/>
+    <use href="#flare" transform="translate(438 248)" fill="#54a1ef"/>
+    <path stroke="#589db2" d="M80 84h8m-4 -4v8M360 360h8m-4 -4v8"/>
+    <circle cx="41" cy="353" r="2" fill="#49c2a5"/>
+    <circle cx="242" cy="228" r="2" fill="#9187ee"/>
+  </g>
+</svg>

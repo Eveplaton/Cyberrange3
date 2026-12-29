@@ -34,7 +34,7 @@ def sync(c):
     for eid, phase, start, freeze, end in c.execute(
         """
         select e.id,e.phase,s.start,s.freeze,s.finish from events e join schedules s on s.event=e.id
-        where e.phase in ('报名中','比赛中','封榜中') and s.start<=?""",
+        where e.id not in (select ref from trash where kind='event') and e.phase in ('报名中','比赛中','封榜中') and s.start<=?""",
         (now,),
     ).fetchall():
         next_phase = (

@@ -148,33 +148,6 @@
   color: var(--text);
   background: #101013;
 }
-@media (min-width: 761px) and (max-width: 1260px) {
-  header nav {
-    gap: 2px;
-    width: 96%;
-  }
-  header nav .brand {
-    margin-right: auto;
-  }
-  header nav button {
-    padding-inline: 7px;
-    font-size: 13px;
-  }
-  header nav button.theme-toggle span {
-    display: none;
-  }
-}
-@media (min-width: 761px) and (max-width: 860px) {
-  header nav .brand {
-    font-size: 17px;
-  }
-  header nav button {
-    padding-inline: 4px;
-  }
-  header nav button.right {
-    max-width: 100px;
-  }
-}
 @media (max-width: 760px) {
   .grid33 {
     display: block;
@@ -190,20 +163,10 @@
   .menu33 > div > div {
     display: inline-flex;
   }
-  header nav button:not(.right, .theme-toggle) {
-    font-size: 12px;
-    padding: 8px 4px;
-  }
   .bar33 {
     gap: 3px;
   }
   .tb33 button {
     padding: 8px 6px;
-  }
-}
-@media (max-width: 385px) {
-  header nav button:not(.right, .theme-toggle) {
-    font-size: 11px;
-    padding-inline: 2px;
   }
 }

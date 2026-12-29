@@ -1,3 +1,4 @@
+import { MyLabs } from "./MyLabs";
 import { ThemeToggle } from "./ThemeToggle";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Box, Copy, Undo2, RotateCcw } from "lucide-react";
@@ -64,6 +65,7 @@ export function Room({ id }: { id: string }) {
       <main className="room">
         <p>{error ? "实例不可访问 · " + error : "正在连接独立环境…"}</p>
         <a href="#/practice">返回题库</a>
+        <MyLabs />
       </main>
     );
   const { problem: p, title, expires } = room;
@@ -144,6 +146,7 @@ export function Room({ id }: { id: string }) {
           <Box size={16} /> 实例 #{id}　·　
           {new Date(expires * 1000).toLocaleTimeString()} 到期
         </span>
+        <MyLabs />
         <ThemeToggle />
       </div>
       <div className="playground">

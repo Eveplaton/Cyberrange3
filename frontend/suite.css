@@ -25,7 +25,7 @@
   align-items: start;
   gap: 7px;
   margin: 0;
-  color: #445e54;
+  color: var(--muted);
   font-size: 13px;
 }
 .rules input,
@@ -76,9 +76,9 @@
 .library {
   margin: 16px 0;
   padding: 22px;
-  border-radius: 20px;
-  background: #fff;
-  border: 1px solid #dfebe5;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
   min-width: 0;
 }
 .entry .toolbar,
@@ -90,7 +90,7 @@
 .library article,
 .reports article {
   gap: 14px;
-  background: #fbfdfc;
+  background: var(--surface);
 }
 .reports .toolbar select,
 .library .toolbar select {

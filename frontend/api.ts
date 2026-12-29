@@ -18,6 +18,8 @@ export type Summary = {
   count: number;
   tools: boolean;
   team: string | null;
+  registrationStatus: string | null;
+  now: number;
 };
 export type Game = Pick<Summary, "id" | "title" | "description" | "phase"> & {
   labs: Record<number, string>;

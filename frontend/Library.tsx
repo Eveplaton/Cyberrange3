@@ -13,6 +13,8 @@ type Question = {
   canPublish: boolean;
   editable: boolean;
   uses: number;
+  canTrash: boolean;
+  linked: { id: number; title: string; version: number }[];
   title: string;
   category: string;
   difficulty: string;
@@ -189,7 +191,7 @@ function Edit({
     }
   }
   return (
-    <div className="shade drawer">
+    <div className="shade taskSheet">
       <form role="dialog" onSubmit={save}>
         <button type="button" className="close" onClick={() => close()}>
           ×
@@ -292,7 +294,13 @@ function Edit({
   );
 }
 
-export function Library({ arena }: { arena?: ArenaProps }) {
+export function Library({
+  arena,
+  practice = false,
+}: {
+  arena?: ArenaProps;
+  practice?: boolean;
+}) {
   const [all, set] = useState<Question[]>([]),
     [query, search] = useState(""),
     [state, filter] = useState(""),
@@ -311,6 +319,8 @@ export function Library({ arena }: { arena?: ArenaProps }) {
   const g = arena?.g;
   const visible = all.filter(
     (q) =>
+      (!practice ||
+        (q.canPublish && (q.state === "可用" || q.publicVersion))) &&
       (!arena || q.state === "可用") &&
       (!state || q.state === state) &&
       [q.title, q.tags, q.creator, q.difficulty, q.category]
@@ -318,6 +328,43 @@ export function Library({ arena }: { arena?: ArenaProps }) {
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
+  const selected = all.filter((q) => chosen.includes(q.id));
+  async function batch(action: string, questions = selected) {
+    const category = action === "category" ? prompt("输入新分类") : undefined;
+    if (action === "category" && !category) return;
+    if (
+      action !== "category" &&
+      !confirm(
+        (action === "trash"
+          ? "移入回收站并下架练习，保留赛事引用"
+          : action === "archive"
+            ? "归档并下架练习"
+            : "复制为独立草稿") +
+          " · " +
+          questions.length +
+          " 题 · " +
+          questions.reduce((n, q) => n + q.uses, 0) +
+          " 次赛事引用",
+      )
+    )
+      return;
+    const rows = questions.map((q) => ({
+      id: q.id,
+      version: q.version,
+      confirm:
+        action === "trash" && q.publicVersion
+          ? prompt("将下架练习并回收实例，输入标题确认：" + q.title)
+          : undefined,
+    }));
+    if (rows.some((x) => x.confirm === null)) return;
+    try {
+      tell(await api<string>("v1/bank/batch", { rows, category, action }));
+      choose([]);
+      load();
+    } catch (e) {
+      tell((e as Error).message);
+    }
+  }
   async function release(q: Question, online: boolean) {
     if (
       !confirm(
@@ -387,6 +434,17 @@ export function Library({ arena }: { arena?: ArenaProps }) {
           </button>
         )}
       </div>
+      {!g && selected.length > 0 && (
+        <div className="rail34">
+          <small>已选 {chosen.length} 题</small>
+          <button onClick={() => batch("category")}>分类</button>
+          <button onClick={() => batch("archive")}>归档</button>
+          {selected.every((q) => q.canTrash) && (
+            <button onClick={() => batch("trash")}>批量删除</button>
+          )}
+          <button onClick={() => choose([])}>清空选择</button>
+        </div>
+      )}
       {msg && <p role="status">{msg}</p>}
       {loading
         ? "加载中…"
@@ -402,12 +460,12 @@ export function Library({ arena }: { arena?: ArenaProps }) {
         const task = source && g?.tasks.find((t) => t[5] === Number(source[0]));
         return (
           <article key={q.id}>
-            {g && !source && (
+            {((g && !source) || (!g && q.editable && !practice)) && (
               <label>
                 <input
                   aria-label={"选择" + q.title}
                   type="checkbox"
-                  disabled={q.usedPublicly}
+                  disabled={!!g && q.usedPublicly}
                   checked={chosen.includes(q.id)}
                   onChange={(e) =>
                     choose(
@@ -431,6 +489,14 @@ export function Library({ arena }: { arena?: ArenaProps }) {
               {q.category} · {q.difficulty} · {q.points} 分
             </small>
             <b>{source ? "已选入" : q.state}</b>
+            {!g && !practice && q.editable && (
+              <button onClick={() => batch("copy", [q])}>复制</button>
+            )}
+            {!g && !practice && q.canTrash && (
+              <button className="danger" onClick={() => batch("trash", [q])}>
+                删除
+              </button>
+            )}
             {!g && q.editable && <button onClick={() => edit(q)}>编辑</button>}
             {!g &&
               q.canPublish &&
@@ -451,6 +517,12 @@ export function Library({ arena }: { arena?: ArenaProps }) {
               <small>
                 {q.tags}　{new Date(q.updated * 1000).toLocaleString()}
               </small>
+              {q.linked?.map((x) => (
+                <p key={x.id}>
+                  关联赛事 · {x.title} · v{x.version}
+                </p>
+              ))}
+              {q.kind && <small>镜像应用 · {q.kind}</small>}
               <Preview text={q.prompt} />
               <pre>{q.sample}</pre>
               <Files files={q.files} />

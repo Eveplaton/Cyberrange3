@@ -131,6 +131,18 @@ def run(folder):
         lab = get(b, env)
         assert lab["status"] == "running" and "digest" not in lab
         assert get(outsider, practice)["status"] == "queued"
+        for player in (a, b):
+            mine = get(player, "environments")["rows"]
+            assert (
+                len(mine) == 1
+                and mine[0]["id"] == lab["id"]
+                and mine[0]["team"] == "Group"
+            )
+            assert not set(mine[0]) & {"material", "digest", "owner"}
+        assert TestClient(app).get("/api/environments").status_code == 403
+        assert get(outsider, "environments")["rows"][0]["position"] == 1
+        assert not get(root, "environments")["rows"]
+        assert a.post("/api/" + env + "/close?instance=9999999").status_code == 400
         post(a, env + "/renew")
         post(b, env + "/renew")
         assert not a.post("/api/" + env + "/renew").is_success
@@ -153,7 +165,9 @@ def run(folder):
         post(root, f"events/{solo}/phase", value="比赛中")
         post(a, f"environments/{solo}/0/start")
         tick(engine)
+        assert get(a, "environments")["rows"][0]["team"] is None
         post(root, f"events/{solo}/phase", value="已结束")
+        assert not get(a, "environments")["rows"]
         tick(engine)
         assert not engine.list()
         post(root, f"events/{solo}/phase", value="复现中")
@@ -161,6 +175,7 @@ def run(folder):
         tick(engine)
         with db() as c:
             c.execute("update labs set expires=1 where status='running'")
+        assert not get(a, "environments")["rows"]
         tick(engine)
         assert not engine.list()
         # Create sessions directly in an isolated DB so login hashing isn't measured as scheduler load.

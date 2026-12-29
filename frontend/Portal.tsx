@@ -1,4 +1,9 @@
-import { Latest, Monitor } from "./Training";
+import { Importer, Recycle, EventRow } from "./Management";
+import { Resources } from "./Resources";
+import { Brand } from "./components/navigation/Brand";
+import { Modal, Pager, Pick, Find } from "./components/ui";
+import { PanelLeft, ChevronDown, ChevronRight, RotateCw } from "lucide-react";
+import type { ReactNode } from "react";
 import { Security } from "./Security";
 import { Audit } from "./Audit";
 import { ScrollText } from "lucide-react";
@@ -6,6 +11,10 @@ import { Library } from "./Library";
 import { BookOpen } from "lucide-react";
 import { useState } from "react";
 import {
+  Layers,
+  Box,
+  Network,
+  Trash2,
   ArrowUpRight,
   ArrowRight,
   CalendarDays,
@@ -17,7 +26,7 @@ import {
   CalendarRange,
   Activity,
 } from "lucide-react";
-import { Crystal } from "./Crystal";
+
 import { Users } from "./Users";
 import type { Summary, Access, Open, Game } from "./api";
 import { date } from "./Flow";
@@ -27,245 +36,260 @@ type Props = {
   go: (id: number) => void;
   open: Open;
 };
-export function Brand() {
-  return (
-    <a href="#/" className="brand">
-      <svg viewBox="0 0 40 40" width="37" height="37" aria-hidden="true">
-        <path
-          fill="#073c34"
-          d="M20 0 37 10 29 15 20 10 11 15V25L20 30 29 25 37 30 20 40 3 30V10Z"
-        />
-        <path fill="#04bc88" d="M20 13 32 20 20 27 14 23.5 20 20 14 16.5Z" />
-      </svg>
-      Cyberrange
-    </a>
-  );
-}
-export function Cover({ id }: { id: number }) {
-  return (
-    <div className={"cover color" + (id % 3)} aria-hidden="true">
-      <svg viewBox="0 0 360 150" preserveAspectRatio="xMidYMid slice">
-        {Array.from({ length: 44 }, (_, i) => (
-          <ellipse
-            key={i}
-            cx={244 + i * 0.8}
-            cy="80"
-            rx={132 + i * 0.5}
-            ry={34 + i * 0.98}
-            transform={`rotate(${i * 2.3 + id * 41} 245 80)`}
-            fill="none"
-            stroke="currentColor"
-            strokeOpacity={0.25 + i * 0.013}
-            strokeWidth=".85"
-          />
-        ))}
-      </svg>
-      <div>
-        CTF <em>/ {String(id).padStart(2, "0")}</em>
-      </div>
-    </div>
-  );
-}
-export function Listing({
-  items,
+export function Desk({
+  s,
+  list,
   go,
-}: {
-  items: Summary[];
-  go: (id: number) => void;
-}) {
-  return (
-    <div className="listings">
-      {items.map((x) => (
-        <button className="card event" key={x.id} onClick={() => go(x.id)}>
-          <Cover id={x.id} />
-          <div className="info">
-            <span>
-              <b data-phase={x.phase}>{x.phase}</b>
-              {x.mode === "solo" ? "个人赛" : "团队赛"}{" "}
-              {x.judge ? " · 可管理" : ""}
-              <ArrowUpRight size={19} />
-            </span>
-            <h3>{x.title}</h3>
-            <span>
-              <CalendarDays size={15} />
-              {x.start ? date(x.start) + " – " + date(x.finish) : "手动赛程"}
-            </span>
-            <span>
-              <UsersRound size={15} />
-              {x.count} {x.mode === "solo" ? "人" : "支队伍"}
-              {x.team ? " · " + x.team : ""}
-            </span>
-          </div>
-        </button>
-      ))}
-      {!items.length && <article>暂无符合条件的赛事</article>}
-    </div>
+  open,
+  actions,
+  refresh,
+}: Props & { actions: ReactNode; refresh: () => Promise<void> }) {
+  const [page, set] = useState("赛事列表"),
+    [drawer, show] = useState(false),
+    [small, fold] = useState(() => sessionStorage.getItem("cr.fold") === "1"),
+    [closed, collapse] = useState<string[]>(
+      () =>
+        sessionStorage.getItem("cr.closed")?.split("|").filter(Boolean) || [],
+    );
+  const [query, search] = useState(""),
+    [status, select] = useState(""),
+    [index, to] = useState(0);
+  function reset() {
+    search("");
+    select("");
+    to(0);
+  }
+  const r = s.rights,
+    monitor = r[6] || r[7],
+    res = monitor || r[12] || r[13];
+  const groups: [string, [string, boolean, typeof Activity][]][] = [
+    [
+      "赛事管理",
+      [
+        ["赛事列表", true, Flag],
+        ["报名与审核", true, UsersRound],
+      ],
+    ],
+    [
+      "题库管理",
+      [
+        ["公共题库", r[3], BookOpen],
+        ["批量导入", r[3] && r[8], ArrowUpRight],
+        ["练习发布", r[3] && r[5], CalendarDays],
+      ],
+    ],
+    [
+      "Docker 资源",
+      [
+        ["资源概览", res, Activity],
+        ["镜像管理", r[7] || r[12], Layers],
+        ["容器管理", monitor, Box],
+        ["网络拓扑", r[13], Network],
+      ],
+    ],
+    [
+      "系统管理",
+      [
+        ["账号与权限", r[0] || r[1], UsersRound],
+        ["安全中心", s.user === "admin", Shield],
+        ["审计日志", r[4], ScrollText],
+        ["回收站", r[11], Trash2],
+      ],
+    ],
+  ];
+  const managed = list.filter((x) => x.judge);
+  const filtered = managed.filter(
+    (c) =>
+      (!status || status === c.phase) &&
+      c.title.toLowerCase().includes(query.trim().toLowerCase()),
   );
-}
-export function Home({ s, list, go, open }: Props) {
-  const events = list.filter((x) => x.phase !== "草稿");
-  const stats = [
-    ["公开赛事", events.length, Trophy],
-    [
-      "报名中",
-      events.filter((x) => x.phase === "报名中").length,
-      CalendarRange,
-    ],
-    [
-      "比赛进行中",
-      events.filter((x) => ["比赛中", "封榜中"].includes(x.phase)).length,
-      Activity,
-    ],
-    ["参赛单位", events.reduce((n, x) => n + x.count, 0), UsersRound],
-  ] as const;
-  return (
-    <>
-      <div className="hero">
-        <div className="intro">
-          <div className="kicker">
-            <i /> CYBERRANGE　/　CTF PLATFORM
-          </div>
-          <h1>
-            探索边界，
-            <br />
-            <em>挑战未知。</em>
-          </h1>
-          <p>网络安全竞赛与实训平台</p>
-          <div className="heroButtons">
-            <button className="green" onClick={() => go(-2)}>
-              进入比赛大厅
-              <ArrowRight size={18} />
+  const p = Math.min(index, Math.max(0, Math.ceil(filtered.length / 10) - 1));
+  const overview = page === "工作概览";
+  const nav = (mobile: boolean) =>
+    [["", [["工作概览", true, LayoutDashboard]]], ...groups].map((entry) => {
+      const [group, options] = entry as (typeof groups)[number];
+      const tabs = options.filter((x) => x[1]);
+      if (!tabs.length) return null;
+      const shut = closed.includes(group);
+      return (
+        <div className="navgroup" key={group}>
+          {group && (
+            <button
+              className="between"
+              aria-expanded={!shut}
+              onClick={() => {
+                const next = shut
+                  ? closed.filter((x) => x !== group)
+                  : closed.concat(group);
+                collapse(next);
+                sessionStorage.setItem("cr.closed", next.join("|"));
+              }}
+            >
+              {group}
+              {shut ? <ChevronRight /> : <ChevronDown />}
             </button>
-            <button onClick={() => go(-4)}>进入题库</button>
-            {s.rights[2] ? (
-              <button onClick={() => open("创建赛事")}>＋ 创建赛事</button>
-            ) : (
+          )}
+          {(!shut || (small && !mobile)) &&
+            tabs.map(([label, , Icon]) => (
               <button
-                onClick={() =>
-                  document.getElementById("calendar")?.scrollIntoView({
-                    behavior: matchMedia("(prefers-reduced-motion: reduce)")
-                      .matches
-                      ? "instant"
-                      : "smooth",
-                  })
-                }
+                key={label}
+                className="row"
+                aria-label={label}
+                title={label}
+                aria-current={page === label ? "page" : undefined}
+                onClick={() => {
+                  set(label);
+                  show(false);
+                  reset();
+                }}
               >
-                浏览赛事 <ArrowUpRight size={17} />
+                <Icon />
+                <span>{label}</span>
+              </button>
+            ))}
+        </div>
+      );
+    });
+  return (
+    <div className={"admin desk" + (small ? " fold" : "")}>
+      <aside>
+        <Brand />
+        {nav(false)}
+      </aside>
+      {drawer && (
+        <Modal title="管理导航" drawer close={() => show(false)}>
+          {nav(true)}
+        </Modal>
+      )}
+      <div className="work">
+        <header>
+          <div className="row">
+            <button
+              aria-label="切换侧栏"
+              className="icon"
+              onClick={() => {
+                if (matchMedia("(max-width:900px)").matches) return show(true);
+                fold(!small);
+                sessionStorage.setItem("cr.fold", small ? "0" : "1");
+              }}
+            >
+              <PanelLeft />
+            </button>
+            <small className="crumb">
+              {groups.find(([, links]) =>
+                links.some(([x]) => x === page),
+              )?.[0] || "管理工作台"}
+              　/
+            </small>
+            <b>{page}</b>
+            <button className="link push" onClick={() => go(0)}>
+              返回前台
+            </button>
+            {actions}
+          </div>
+        </header>
+        <main>
+          <div className="title between">
+            <h1>{page === "账号与权限" ? "用户管理" : page}</h1>
+            {["工作概览", "赛事列表"].includes(page) && s.rights[2] && (
+              <button className="btn primary" onClick={() => open("创建赛事")}>
+                ＋ 创建赛事
               </button>
             )}
           </div>
-        </div>
-        <Crystal />
-      </div>
-      <div className="numbers">
-        {stats.map(([title, n, Icon]) => (
-          <div key={title}>
-            <i>
-              <Icon size={22} />
-            </i>
-            <div>
-              <small>{title}</small>
-              <strong key={n}>{n}</strong>
-            </div>
-          </div>
-        ))}
-      </div>
-      <Latest key={s.user} go={go} />
-      <div className="rowTitle" id="calendar">
-        <div>
-          <div className="eyebrow">COMPETITIONS</div>
-          <h2>{s.user ? "最近赛事" : "赛事速览"}</h2>
-        </div>
-        <button onClick={() => go(-2)}>
-          查看全部 <ArrowRight size={16} />
-        </button>
-      </div>
-      <Listing items={(s.user ? list : events).slice(0, 3)} go={go} />
-    </>
-  );
-}
-export function Desk({ s, list, go, open }: Props) {
-  const [page, set] = useState("工作概览");
-  const managed = list.filter((x) => x.judge);
-  return (
-    <div className="desk">
-      <aside>
-        <small>ADMINISTRATION</small>
-        {(
-          [
-            ["工作概览", LayoutDashboard],
-            ["赛事管理", Flag],
-            ...(s.rights[6] || s.rights[7]
-              ? [["环境管理", Activity] as const]
-              : []),
-            ...(s.user === "admin" ? [["安全中心", Shield] as const] : []),
-            ...(s.rights[4] ? [["审计日志", ScrollText] as const] : []),
-            ...(s.rights[3] ? [["公共题库", BookOpen] as const] : []),
-            ...(s.rights[0] || s.rights[1]
-              ? [["账号与权限", Shield] as const]
-              : []),
-          ] as const
-        ).map(([title, Icon]) => (
-          <button
-            key={title}
-            className={page === title ? "active" : ""}
-            onClick={() => set(title)}
-          >
-            <Icon size={18} />
-            {title}
-          </button>
-        ))}
-      </aside>
-      <div>
-        <div className="rowTitle">
-          <h2>{page === "账号与权限" ? "用户管理" : page}</h2>
-          {page !== "安全中心" && s.rights[2] && (
-            <button className="green" onClick={() => open("创建赛事")}>
-              ＋ 创建赛事
-            </button>
-          )}
-        </div>
-        {page === "环境管理" && (s.rights[6] || s.rights[7]) ? (
-          <Monitor canClose={s.rights[6]} />
-        ) : page === "安全中心" && s.user === "admin" ? (
-          <Security />
-        ) : page === "审计日志" && s.rights[4] ? (
-          <Audit key={s.user} />
-        ) : page === "公共题库" && s.rights[3] ? (
-          <Library />
-        ) : page === "账号与权限" ? (
-          <Users s={s} open={open} />
-        ) : (
-          <>
-            {page === "工作概览" && (
-              <div className="numbers">
-                {[
-                  ["负责赛事", managed.length],
-                  ["待发布", managed.filter((x) => x.phase === "草稿").length],
-                  ["参赛单位", managed.reduce((n, x) => n + x.count, 0)],
-                ].map(([t, n]) => (
-                  <div key={t}>
-                    <div>
-                      <small>{t}</small>
-                      <strong>{n}</strong>
+          {page === "批量导入" && r[8] ? (
+            <Importer done={() => set("公共题库")} />
+          ) : page === "回收站" && r[11] ? (
+            <Recycle />
+          ) : page === "练习发布" && r[5] ? (
+            <Library key="release" practice />
+          ) : ["资源概览", "镜像管理", "容器管理", "网络拓扑"].includes(page) &&
+            res ? (
+            <Resources key={page} s={s} page={page} />
+          ) : page === "安全中心" && s.user === "admin" ? (
+            <Security />
+          ) : page === "审计日志" && s.rights[4] ? (
+            <Audit key={s.user} />
+          ) : page === "公共题库" && s.rights[3] ? (
+            <Library />
+          ) : page === "账号与权限" ? (
+            <Users s={s} open={open} />
+          ) : (
+            <>
+              {page === "工作概览" && (
+                <div className="numbers">
+                  {[
+                    ["负责赛事", managed.length],
+                    [
+                      "待发布",
+                      managed.filter((x) => x.phase === "草稿").length,
+                    ],
+                    ["参赛单位", managed.reduce((n, x) => n + x.count, 0)],
+                  ].map(([t, n]) => (
+                    <div key={t}>
+                      <div>
+                        <small>{t}</small>
+                        <strong>{n}</strong>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
+              )}
+              {page === "工作概览" && res && <Resources s={s} page={page} />}
+              {overview ? (
+                <h3>近期赛事</h3>
+              ) : (
+                <div className="controls">
+                  <Find
+                    hint="搜索赛事"
+                    value={query}
+                    change={(q) => {
+                      search(q);
+                      to(0);
+                    }}
+                  />
+                  <Pick
+                    name="状态"
+                    value={status}
+                    change={(s) => {
+                      select(s);
+                      to(0);
+                    }}
+                    items={[...new Set(managed.map((x) => x.phase))]}
+                  />
+                  <button className="btn" onClick={() => void refresh()}>
+                    <RotateCw />
+                    刷新
+                  </button>
+                </div>
+              )}
+              <div className="surface table">
+                <div className="arow head">
+                  {["赛事名称", "状态", "赛制", "报名", "开赛日期", "操作"].map(
+                    (x) => (
+                      <span key={x}>{x}</span>
+                    ),
+                  )}
+                </div>
+                {filtered
+                  .slice(p * 10, p * 10 + (overview ? 6 : 10))
+                  .map((x) => (
+                    <EventRow
+                      key={x.id}
+                      x={x}
+                      s={s}
+                      go={go}
+                      review={page === "报名与审核"}
+                    />
+                  ))}
+                {!filtered.length && <p className="pad">暂无符合条件的赛事</p>}
               </div>
-            )}
-            <h3>{page === "工作概览" ? "近期赛事" : "全部负责赛事"}</h3>
-            {managed.slice(0, page === "工作概览" ? 6 : undefined).map((x) => (
-              <article key={x.id}>
-                <b>{x.phase}</b>
-                {x.title}
-                <button className="right" onClick={() => go(x.id)}>
-                  管理 <ArrowRight size={16} />
-                </button>
-              </article>
-            ))}
-            {!managed.length && <article>暂无负责赛事</article>}
-          </>
-        )}
+              {!overview && (
+                <Pager total={filtered.length} size={10} page={p} go={to} />
+              )}
+            </>
+          )}
+        </main>
       </div>
     </div>
   );

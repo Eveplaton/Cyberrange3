@@ -80,6 +80,8 @@ def record(c, r, status):
         path = path.replace("{action}", params["action"])
     if path.startswith("/api/security/"):
         op = "security"
+    if hasattr(r.state, "operation"):
+        op = r.state.operation
     eid = str(params.get("eid", ""))
     target = getattr(r.state, "audit_target", "")
     if eid.isascii() and eid.isdigit() and len(eid) <= 19:

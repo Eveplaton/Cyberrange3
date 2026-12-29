@@ -34,7 +34,8 @@ def metadata(data, c, eid=0):
 def context(c, r, eid):
     user, perms = identity(c, r)
     event = c.execute(
-        "select title,description,phase,cutoff,owner from events where id=?", (eid,)
+        "select title,description,phase,cutoff,owner from events where id=? and id not in (select ref from trash where kind='event')",
+        (eid,),
     ).fetchone()
     if not event:
         raise HTTPException(404, "赛事不存在")
@@ -54,7 +55,7 @@ def context(c, r, eid):
 @router.get("")
 def events(r: Request):
     with db() as c:
-        sync(c)
+        now = sync(c)
         user, perms = identity(c, r)
         return [
             dict(
@@ -65,15 +66,17 @@ def events(r: Request):
                 count=n,
                 mode=mode,
                 team=team,
+                registrationStatus=status,
+                now=now,
                 tools=invites.options(c, i)["tools"],
                 start=start,
                 finish=end,
                 judge=user == owner or f"event:{i}" in perms,
             )
-            for i, t, d, p, n, team, owner, start, end, mode in c.execute(
+            for i, t, d, p, n, team, owner, start, end, mode, status in c.execute(
                 """
-            select e.id,title,description,phase,(select count(*) from entries where event=e.id and status='已通过'),m.name,e.owner,s.start,s.finish,r.mode
-            from events e join rules r on r.event=e.id left join schedules s on s.event=e.id left join members m on m.event=e.id and m.login=? order by e.id desc""",
+            select e.id,title,description,phase,(select count(*) from entries where event=e.id and status='已通过'),m.name,e.owner,s.start,s.finish,r.mode,reg.status
+            from events e join rules r on r.event=e.id left join schedules s on s.event=e.id left join members m on m.event=e.id and m.login=? left join entries reg on reg.event=e.id and reg.name=m.name where e.id not in (select ref from trash where kind='event') order by e.id desc""",
                 (user,),
             )
             if p != "草稿" or user == owner or f"event:{i}" in perms
@@ -385,6 +388,13 @@ def change(eid: int, op: str, data: dict, r: Request):
             if phase == "草稿" and start:
                 check(start > now, "开赛时间已过，请编辑赛程")
             if value in ("报名中", "比赛中"):
+                check(
+                    not c.execute(
+                        "select 1 from (select event,task,item from origins union select event,task,item from saved_sources) o join releases r on o.item=r.item join questions q on o.event=q.event and o.task=q.id where o.event=? and q.deleted=0",
+                        (eid,),
+                    ).fetchone(),
+                    "已有赛题公开练习过，请先更换",
+                )
                 check(
                     c.execute(
                         "select 1 from questions where event=? and deleted=0", (eid,)

@@ -86,7 +86,18 @@ def run():
         ok(post(a, "apply"))
         ok(post(a, "withdraw"))
         ok(post(a, "apply"))
+
+        def enrollment(client):
+            return next(
+                e["registrationStatus"]
+                for e in ok(client.get("/api/events"))
+                if e["id"] == eid
+            )
+
+        assert enrollment(b) == "待审核" and enrollment(d) is None
         ok(post(root, "approve", names=["Team"]))
+        assert enrollment(a) == enrollment(b) == "已通过"
+        assert enrollment(TestClient(app)) is None
         file = f"/api/v1/files/{fid}?event={eid}"
         assert a.get(file).status_code == 403
         ok(post(root, "phase", value="比赛中"))
@@ -140,6 +151,7 @@ def run():
         assert not ok(a.get(path))["tasks"]
         assert not post(a, "submit", task=0, value="42").is_success
         ok(post(root, "approve", names=["alice"]))
+        assert enrollment(a) == "已通过" and enrollment(b) is None
         assert ok(a.get(path))["tasks"][0][3] == "Second"
         ok(post(a, "submit", task=0, value="42"))
         ok(post(root, "phase", value="已结束"))
