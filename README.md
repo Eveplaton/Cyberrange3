@@ -1,122 +1,322 @@
-# Cyberrange
+<div align="center">
 
-校园个人赛与团队赛平台。React + TypeScript + Vite 独立运行，FastAPI 提供 JSON 接口。SQLite 保存账号和各场比赛数据。
+<img src="frontend/public/mark.svg" width="56" alt="Cyberrange">
 
-## Windows 本地开发
+# Cyberrange V4.0
 
-停止旧版进程。首次升级建议关闭应用后单独备份 game.db、.env 和 storage 目录。以下命令均从项目根目录开始。
+**面向高校 CTF 竞赛与日常实训的网络安全靶场**
 
-后端终端（Python 3.13 或 3.14）
+React · TypeScript · Vite　/　FastAPI · SQLite　/　Docker
 
-    python -m pip install -r backend/requirements.txt
-    python run.py
+[界面预览](#gallery) · [第一次部署](#start) · [动态环境](#labs) · [办一场比赛](#contest) · [备份与升级](#backup) · [常见问题](#faq)
 
-前端终端（Node.js 24 或 26）
+</div>
 
-    cd frontend
-    npm ci
-    npm run dev
+![Cyberrange 深色访客首页，晶体与旗帜周围的方向按钮可直达题库](docs/screenshots/welcome.png)
 
-访问 http://127.0.0.1:5173 。后端文档在 http://127.0.0.1:8000/docs 。Vite 将 /api/ 请求转到后端。首次启动创建 admin，初始密码位于根目录 .env 的 ADMIN_PASSWORD 字段。已有数据库沿用原密码，修改 .env 不会重置密码。
+Cyberrange 将日常训练和正式比赛放在同一套平台中。选手可以从首页继续比赛、返回正在运行的环境，或按方向刷题。教师可以维护公共题库，组织个人赛或团队赛，从报名审核一直管理到赛后 WriteUp 评审。
 
-## 使用与权限
+> **第一次试用**　想先看完整办赛流程，可直接[启动基础版](#compose)。需要每人独立或队伍共享的动态题，再[启用 Docker 调度服务](#labs)。只想修改前端或 API，请看[本地开发](#dev)。
 
-- 管理员在比赛大厅创建赛事。用户注册后默认为普通选手，每场可独立创建或加入一个队伍。队员可在赛事页复制邀请码。移除成员后邀请码重新生成。
-- 权限后台可搜索、新建、停用和启用账号。停用会清除该账号会话。
-- 例如创建「新生赛裁判」角色，仅勾选「管理赛事 · 新生赛」。在目标账号行点击「分配角色」，可多选。取消勾选并保存可撤销。权限按赛事 ID 绑定，改名不影响授权。
-- 账号管理、角色授权、创建赛事是平台级权限。角色授权允许分配所有权限，仅授予可信任管理员。admin 始终有全部权限。创建者管理自己创建的赛事，撤销创建权限仅影响后续建赛。
-- 进入具体赛事的「赛事管理」编辑简介、管理报名名单、切换阶段。报名中可移除选手，队伍为空时自动清理。新赛默认开赛截止报名，可在草稿中允许中途报名，封榜关闭报名，结算恢复完整排名。复现答题不计入正式成绩。
-- 新赛事从空题库开始，已有赛事在首次升级时各自复制六道原题。管理员或本场管理者在「赛事管理」新建题目，在「赛事管理」编辑、删除。标准答案区分大小写，忽略首尾空白，编辑时留空保留原答案。开赛前至少添加一道题，开赛后锁定题目。当前支持文本题，尚无动态题目容器或公网部署加固。
+<a id="gallery"></a>
 
-## V2.0 办赛流程
+## 界面预览
 
-- 在权限后台将「公共题库」单独授予教师或出题人。赛事选题还需本场管理权限。草稿和归档题仅作者与 admin 可见。发布为可用后可批量选入赛事，导入后本场独立保存，开赛前可以手动同步新版。本场自建题也可存为题库草稿。
-- 新建赛事默认团队赛 2–4 人，容量 48 人，最高 50 人。个人赛本人报名，团队赛由队长提交名单。未通过审核的名单也占用名额。自动通过模式无需裁判审核。升级保留原有赛事及名单，旧版赛事沿用自动通过和开放邀请规则。
-- 每题最多上传 5 个附件，每个最大 30 MB，允许 ZIP、PDF、TXT、CSV、PNG、JPG、PCAP。可改名、替换和移除。开赛后通过审核的参赛者才可下载。文件保存在数据库同级 storage 目录，历史文件和取消编辑时的上传暂不自动清理。上传检查格式和大小，未集成病毒扫描。
+下面展示的是 V4.0 前端在演示数据下的实际页面。截图中的账号、赛事、题目及成绩仅用于展示，部署时不会导入这些数据。点击图片可查看原图。
 
-### 执行顺序
+**选手主页**　比赛倒计时、环境状态和练习进度同屏展示。山形网格上的悬浮按钮会直接打开对应分类的题库。
 
-1. 保存赛事草稿，仅管理员、创建者和本场裁判可进入。填写规则后添加题目，至少一题才能发布。
-2. 点击「发布并开放报名」。个人提交报名或队长组队后提交。裁判在「报名审核」通过或驳回，驳回后可修改重交。赛前不显示题目。
-3. 手动赛点击「立即开赛」，可按需冻结公开榜。定时赛填写本机时区的开赛、结束和可选封榜时间，发布后按服务端时间执行。报名期间可修改或清空时间，开赛后自动赛程锁定。每次请求校准状态，页面每五秒刷新。没有在线客户端时，下次请求补齐当前阶段。
-4. 赛中通过「发布公告」通知选手。结算后在积分榜下载 CSV，再按需开放复现。
+![浅色选手主页，继续比赛、我的环境及练习进度](docs/screenshots/dashboard.png)
 
-5. 结算后按正式解出的题提交 WriteUp，每人或每队每题一份。团队成员可保存草稿，队长提交。支持 Markdown 或 10 MB 以内的 PDF，默认限时 24 小时。裁判可评审通过、附评语退回并指定补交时间、按题或参赛单位导出 ZIP。评审结果独立于积分。
+| 题库 · 按方向、难度和状态筛选 | 比赛大厅 · 按赛程浏览赛事 |
+| :--- | :--- |
+| [![选手题库](docs/screenshots/practice.png)](docs/screenshots/practice.png) | [![比赛大厅](docs/screenshots/lobby.png)](docs/screenshots/lobby.png) |
+| **比赛现场 · 分组题卡、积分和排名** | **管理工作台 · 赛事、题库与 Docker 资源** |
+| [![比赛现场](docs/screenshots/arena.png)](docs/screenshots/arena.png) | [![管理工作台](docs/screenshots/admin.png)](docs/screenshots/admin.png) |
 
-## 审计日志
+## V4.0 能做什么
 
-在「管理工作台 → 审计日志」查询。admin 默认有权限，可在角色设置中单独授予「查看审计」。按操作类型、请求结果、操作账号、目标、接口或来源筛选，点击刷新读取新记录。未登录注册显示为访客，目标为注册账号。登录失败时目标是尝试登录的账号，不代表身份已经核实。
+| 场景 | 功能 |
+| --- | --- |
+| 日常训练 | 练习发布、题目搜索与收藏、附件下载、提交记录、进度统计、个人环境与工具箱 |
+| 组织比赛 | 多赛事并行、个人赛与团队赛、队伍人数限制、一次性限时邀请码、报名审核、手动或定时赛程 |
+| 比赛与复盘 | 公告、分组赛题、提交记录、积分榜与积分曲线、封榜、成绩导出、赛后复现 |
+| WriteUp | 按题提交 Markdown 或 PDF，团队每题一份，支持评语、退回补交与导出，评审独立于正式积分 |
+| 教师出题 | 公共题库、版本管理、赛事选题、CSV / JSON / ZIP 预览导入、附件管理、题目与赛事回收站 |
+| 资源管理 | 白名单镜像校验、容器排队与回收、资源监控、网络拓扑、独立解谜页面 |
+| 平台管理 | 账号与角色、按赛事授权、注册策略、管理员动态码、会话管理、临时 IP 限制和审计日志 |
 
-应用记录 API 写请求及 HTTP 400 以上错误，成功的普通读请求和页面浏览不记。结果表示 HTTP 请求状态，答题是否正确以提交记录为准。只记录选定的操作元数据，文件路径使用模板，不保存密码、会话令牌、查询串、文件内容或答题正文。来源为后端看到的地址，经过反向代理时可能是代理地址。历史和定时任务记录可能没有状态码。
+选手端支持深浅主题、单行顶栏和移动端底部导航。管理端使用独立侧栏，管理入口随授权范围变化。
 
-日志保存在同一 SQLite 数据库，目前不自动清理。备份和访问控制应覆盖日志，按学校规定管理保留期限。数据库不可写时，拒绝记录可能无法持久化，请关注服务端审计写入错误。
+<a id="start"></a>
 
-## 升级与测试
+## 选择部署方式
 
-首次启动自动将旧版队伍、成员、记录和裁判权限复制或转换到赛事 1。保留旧数据表。升级后不要同时运行旧版，回退时使用原数据库副本。
+| 我想做什么 | 启动方式 | 浏览器入口 |
+| --- | --- | --- |
+| 在 Ubuntu 上组织静态题比赛 | [Compose 基础版](#compose) | http://127.0.0.1:8765 |
+| 启动按需分配的动态题 | [基础版 + labs](#labs) | 同一入口，无需开放题目端口 |
+| 在 Windows 上开发或调试 | [Python + Vite](#dev) | http://127.0.0.1:5173 |
 
-    python -m backend.test_game
-    python -m backend.test_suite
-    python -m backend.test_audit
-    cd frontend
-    npm run build
-    node smoke.mjs
+下文命令默认从仓库根目录执行。先安装 Git。全新 Ubuntu 可执行 `sudo apt-get update && sudo apt-get install -y git`，再在目标主机获取代码。
 
-浏览器测试依赖 Edge、Python 后端依赖和空闲端口 18188、15173，使用临时数据库。
+~~~bash
+git clone https://github.com/Eveplaton/Cyberrange3.git
+cd Cyberrange3
+~~~
 
-## V3.0 练习题库
+<a id="compose"></a>
 
-在管理工作台给教师授予「公共题库」和「发布练习」。作者或 admin 可把可用版本发布给学生。发布后在首页和题库展示，访客仅见目录。学生登录后可收藏、查看附件和练习进度。题目下架后不可再访问。重新发布新版会按新版本统计，原始提交记录仍保存。已有题目不会自动公开。
+## 1. Ubuntu 上启动基础版
 
-教学应用下拉框可选择静态题、日志分析实验室、安全配置检查或事件时间线还原。动态题填写名称、分类、题面和分值即可。正式比赛请单独新建未公开题目，通过「赛事选题」导入。发布和选题按题目 ID 与关联来源互斥，系统无法识别手工重新录入的同内容题目。比赛结束后教师可再发布。练习和复现均不影响正式积分。
+### 1.1 准备 Docker
 
-## 独立 Web 解谜页面
+安装 Git、curl、OpenSSL，并按 [Docker 官方 Ubuntu 安装指南](https://docs.docker.com/engine/install/ubuntu/) 安装 Docker Engine 和 Compose 插件。以下示例使用 Bash，假设当前运维账号有权限运行 Docker。
 
-启动后点击「打开独立页面」，地址为当前站点的 /#/room/实例编号。页面只请求受登录、归属和有效期检查保护的结构化数据。解题成功时容器返回独立 Flag，回原题提交即可。旧版教学题也可在独立页面查看。环境管理中的「镜像管理」展示本机安装状态、镜像 ID 和运行数量，可停用或恢复新申请。停用将阻止仍在排队的申请启动，不影响已经运行的实例。
+~~~bash
+sudo apt-get update
+sudo apt-get install -y git curl openssl
+docker version
+docker compose version
+~~~
 
-下列命令在同一 Linux Docker 主机的项目根目录执行，先构建三种解谜镜像。独立实例通过 /var/lib/cyberrange-labs 下的专用 Unix 套接字交换数据，无须开放容器端口。该目录应由宿主机管理员管理，仅调度器需要写入父目录，后端只读挂载。新镜像须由运维预先构建并在 backend/images.py 声明，不接受用户提供的镜像名、命令或挂载路径。
+确认能看到 Docker 服务端版本和 Compose 版本，再继续。基础版使用 Nginx 提供前端，转发 `/api/` 到 FastAPI。SQLite 和附件保存在名为 `game` 的 Compose 数据卷中。
 
-    sudo install -d -m 755 /var/lib/cyberrange-labs
-    for kind in cards jugs grid; do
-      docker build -f Puzzle.Dockerfile --build-arg PUZZLE=$kind -t cyberrange-$kind:v1 .
-    done
-    docker compose --profile labs up -d --build
-    docker compose --profile labs run --rm --no-deps worker python -m backend.test_rooms --docker
+### 1.2 生成本机配置
 
-题目数据与规则来源
+在仓库根目录执行。脚本只在没有 `.env` 时生成随机初始密码，默认仅监听本机。4 GB 虚拟机先按 4 个活动实例配置，启用动态题后再根据实测调整。
+
+~~~bash
+if [ -e .env ]; then
+  echo '保留已有 .env，请检查配置'
+else
+  (
+    set -eu
+    umask 077
+    password=$(openssl rand -hex 24)
+    printf 'ADMIN_PASSWORD=%s\nCYBERRANGE_BIND=127.0.0.1\nLAB_LIMIT=4\n' "$password" > .env
+  )
+fi
+sudo install -d -m 755 /var/lib/cyberrange-labs
+docker compose config --quiet
+~~~
+
+| 变量 | 作用 |
+| --- | --- |
+| `ADMIN_PASSWORD` | Compose 必填。首次创建 `admin` 时至少 10 个字符。已有用户的密码不会随配置文件更新 |
+| `CYBERRANGE_BIND` | 宿主机的监听地址，默认 `127.0.0.1`，映射到宿主机端口 `8765` |
+| `LAB_LIMIT` | 动态实例并发数，代码范围 1–8，未配置时默认 8。Compose 同时传给 API 和 Worker |
+
+### 1.3 构建、启动和验收
+
+~~~bash
+docker compose up -d --build
+docker compose ps
+curl --retry 10 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8765/api/access
+~~~
+
+等待 `api` 显示 `healthy`，`frontend` 显示运行中。接口应返回 JSON。若启动较慢，稍后重试或查看日志。
+
+~~~bash
+docker compose logs --tail 80 api frontend
+~~~
+
+在服务器本机访问 [首页](http://127.0.0.1:8765)。如果 Ubuntu 在远端，保持默认监听地址，在自己电脑的终端建立 SSH 隧道，替换用户名和主机名。
+
+~~~bash
+ssh -N -L 18765:127.0.0.1:8765 user@server.example.com
+~~~
+
+保持该终端打开，访问 [http://127.0.0.1:18765](http://127.0.0.1:18765)。关闭隧道只会结束本机转发，服务器上的服务会继续运行。
+
+### 1.4 第一次登录
+
+1. 在受信任的终端用编辑器查看根目录 `.env` 中的 `ADMIN_PASSWORD`。使用账号 `admin` 登录。请勿把配置截图、终端录屏或完整 Compose 配置发到公开渠道。
+2. 从头像菜单点击「退出登录」，在确认框中选择「修改密码」。保存后重新登录。
+3. 打开「管理工作台 → 安全中心」，按需设置注册策略并绑定管理员动态码。平台的注册邀请码与队伍的一次性邀请码用途不同。
+4. 进入「账号与权限」为教师、裁判分配所需权限。给裁判授予目标赛事的管理权限即可。可分配角色的账号应严格限制。
+
+<a id="labs"></a>
+
+## 2. 启用动态 Docker 题
+
+在运行 Compose 的同一台 Linux 主机上执行。Worker 通过本机 Docker 套接字创建独立实例。API 与 Worker 共享数据卷，Web 解谜实例通过专用 Unix 套接字交换数据。
+
+| 镜像标签 | 题型标识 | 练习内容 |
+| --- | --- | --- |
+| `cyberrange-lesson:v3` | `logs`、`config`、`timeline` | 日志分析、安全配置检查、事件时间线还原 |
+| `cyberrange-cards:v1` | `cards` | 算式工坊 · 24 点 |
+| `cyberrange-jugs:v1` | `jugs` | 精确一升 |
+| `cyberrange-grid:v1` | `grid` | 九宫信标 |
+
+镜像标签对应当前代码的白名单，版本号与平台版本独立。请保留表中的标签。
+
+~~~bash
+docker build --target lesson -t cyberrange-lesson:v3 .
+for kind in cards jugs grid; do
+  docker build -f Puzzle.Dockerfile --build-arg PUZZLE="$kind" -t "cyberrange-${kind}:v1" .
+done
+docker compose --profile labs up -d --build
+docker compose --profile labs ps
+docker compose --profile labs logs --tail 60 worker
+~~~
+
+**验证一次完整的环境生命周期**
+
+1. 管理员进入「Docker 资源 → 镜像管理」，等待巡检，确认目标镜像可用。若镜像 ID 已变更，按页面提示重新校验并检查题型绑定。
+2. 在公共题库创建一道动态练习，选择「算式工坊 · 24 点」，填写题面、分类和分值，保存为可用版本并发布练习。构建镜像不会自动上架题目。
+3. 使用选手账号从题库打开该题，启动环境，等待状态从排队变为运行中。点击「打开独立页面」进入 `/#/room/实例编号`，完成解谜后回原题提交 Flag。
+4. 通过「我的环境」检查状态，管理员可在容器管理和网络拓扑里核对实例及回收情况。
+
+**资源与访问规则**
+
+- 日常练习按个人分配，比赛按参赛单位分配，队员共享同一环境。每人同时最多一个日常练习环境，每个参赛单位在每场赛事中同时最多一个环境。
+- 名额不足时正式比赛优先排队，同级按申请顺序处理。现有练习实例不会被抢占。并发上限指活动容器数，不能据此推算可承载的在线人数。
+- 每个题目容器限制为 128 MiB、0.5 CPU 和 32 个进程。就绪后有效 30 分钟，选手可续期两次，每次 15 分钟。
+- 题目容器使用只读根文件系统、非特权用户和 `--network=none`。拓扑中的虚线表示调度或本地通信关系。独立页面由平台检查登录、归属和有效期，无需为题目分配公网 IP。
+- 只有 Worker 挂载 Docker 套接字。该权限可控制宿主机，详见 [Docker Engine 安全说明](https://docs.docker.com/engine/security/)。仅部署受信任、经过审查的兼容镜像。扩展白名单和资源权限见[管理员指南](ADMIN-34.md)。
+
+<a id="contest"></a>
+
+## 3. 办一场比赛
+
+建议先用两个浏览器配置文件分别登录管理员和选手，完成一次个人赛演练。静态题即可验证报名、答题、结算和评审流程。
+
+| 步骤 | 操作 | 验收点 |
+| --- | --- | --- |
+| ① 出题 | 教师在「公共题库」新建静态题，填写题面、答案和分值，保存为可用版本 | 该题尚未发布为公开练习 |
+| ② 建赛 | 在「赛事列表」创建个人赛，选择手动赛程和人工审核，进入赛事选题加入该题 | 赛事有自己的题目版本，开赛前可更新 |
+| ③ 报名 | 发布并开放报名，选手提交报名，裁判在「报名与审核」通过 | 选手可在「我的比赛」看到审核结果 |
+| ④ 答题 | 管理员开赛，选手进入比赛、查看题面并提交答案 | 提交记录和积分榜更新，可按需发布公告、封榜 |
+| ⑤ 结算 | 结束比赛并导出成绩，按需要开放复现 | 正式成绩保留，复现不影响比赛积分 |
+| ⑥ 评审 | 选手为正式解出的题提交 WriteUp，裁判通过或退回补交 | 报告评审状态与原始积分分开保存 |
+
+**改成团队赛时**，先配置队伍人数和邀请码有效期。队长按剩余名额生成一次性邀请码，成员加入后由队长提交全队名单。每队每题共用一份 WriteUp，队员可以编辑草稿，队长负责提交。
+
+**批量导入时**，从「批量导入」下载 CSV、JSON 或 ZIP 模板，填写后先预览再确认。ZIP 根目录放一份 `questions.json` 或 `questions.csv`，附件放在 `attachments/` 下。导入后为草稿，需要审核后再使用。格式、文件限制和回收站恢复规则见[管理员指南](ADMIN-34.md)。
+
+> 公开练习与正式赛题应分开维护。曾公开过的练习题不能直接用于正式比赛，关联未结束赛事的题目也不能发布为练习。系统根据题目来源识别冲突，出题人仍需检查内容是否重复。
+
+<a id="dev"></a>
+
+## 4. Windows 本地开发
+
+建议使用 Python 3.13 或 3.14、Node.js 24 或 26 和 npm。以下两个 PowerShell 终端都从仓库根目录打开。
+
+**终端 A · FastAPI**
+
+~~~powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+.\.venv\Scripts\python.exe run.py
+~~~
+
+**终端 B · React / Vite**
+
+~~~powershell
+cd frontend
+npm ci
+npm run dev
+~~~
+
+访问 [http://127.0.0.1:5173](http://127.0.0.1:5173)。Vite 将 `/api/` 代理到 `127.0.0.1:8000`。可访问 [账号状态接口](http://127.0.0.1:8000/api/access) 验证后端，当前版本关闭了 `/docs`。
+
+首次执行 `run.py` 时，如果缺少 `ADMIN_PASSWORD`，程序会在根目录 `.env` 中生成随机初始密码。默认使用根目录 `game.db` 和 `storage/`，与 Compose 数据卷独立。仅启动这两个终端不会运行 Docker Worker。
+
+### 回归测试
+
+在仓库根目录的 PowerShell 中执行。后端测试使用临时数据，常规训练测试使用模拟调度器。浏览器测试需要本机 Chrome，并使用端口 `18188` 和 `15173`。
+
+~~~powershell
+$env:Path = "$PWD\.venv\Scripts;$env:Path"
+foreach ($suite in 'game','suite','audit','invites','security','management','rooms','training') {
+    python -m "backend.test_$suite"
+    if ($LASTEXITCODE) { throw "Failed: $suite" }
+}
+cd frontend
+npm run build
+node smoke.mjs
+New-Item -ItemType Directory -Force preview/dist | Out-Null
+node preview/layout.mjs preview/dist
+~~~
+
+布局测试读取前端构建产物，用模拟接口检查 9 种屏幕尺寸和深浅主题。独立设计预览见[预览说明](frontend/preview/README.md)。
+
+需要验证真实容器时，在已构建四个题目镜像的**独立 Linux 测试机**运行以下命令。测试会通过 Docker 套接字创建临时实例，请避开正在办赛的主机。
+
+~~~bash
+docker compose --profile labs run --rm --no-deps worker python -m backend.test_rooms --docker
+~~~
+
+<a id="backup"></a>
+
+## 5. 对外访问、备份与升级
+
+### 对外访问前
+
+仓库的 Compose 默认只提供本机 HTTP 入口。对外办赛前，在可信网关配置域名、HTTPS、访问策略和请求体大小，反向代理到 `127.0.0.1:8765`。保留站内 `/api/` 路径。不要公开 Docker API、SQLite 文件、附件存储目录或环境配置。
+
+若 HTTPS 在外层网关终止，可在服务器本地的 Compose 覆盖文件中为 `api` 显式设置下列环境变量。**仅在 HTTPS 入口已可用时启用**，本地 HTTP 调试保持默认值。
+
+~~~yaml
+services:
+  api:
+    environment:
+      CR_HTTPS: "1"
+      CR_CAPTCHA: "1"
+~~~
+
+将片段保存为根目录的 `compose.override.yaml` 后，运行 `docker compose --profile labs up -d` 重新创建受影响的服务。只使用基础版时省略 `--profile labs`。`CR_HTTPS` 启用安全会话 Cookie，`CR_CAPTCHA` 开启注册验证码。仅将这两个变量写进 `.env` 不会让仓库的默认 Compose 自动传入 API。
+
+默认 Uvicorn 启动参数为 `--no-proxy-headers`。在多层代理后，审计记录可能显示代理地址。启用来源 IP 限制前先核对实际日志，避免误封整个网关。审计主要覆盖 API 写请求与失败请求，普通成功浏览不会逐页记录。
+
+### 停机备份与升级
+
+先暂停新申请，在容器管理里回收实例，确认没有运行中或排队的任务。以下命令适用于 Ubuntu Compose 部署。在同一个 Bash 终端执行，并确认备份成功后再升级。
+
+~~~bash
+set -e
+umask 077
+backup="$HOME/cyberrange-backups/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$backup"
+git rev-parse HEAD > "$backup/revision.txt"
+cp .env "$backup/.env"
+if [ -f compose.override.yaml ]; then cp compose.override.yaml "$backup/"; fi
+docker compose --profile labs stop
+docker compose run --rm --no-deps -T api tar -C /data -czf - . > "$backup/data.tar.gz"
+tar -tzf "$backup/data.tar.gz" | grep -Fx './game.db'
+~~~
+
+只有归档成功且能看到 `./game.db` 时才继续。归档覆盖整个 `/data`，包含附件、报告和邀请码密钥等数据。备份目录含敏感信息，请限制访问并另存一份受保护的异机副本。开发模式需在停止进程后单独备份 `game.db*`、`storage/` 和 `.env`。
+
+~~~bash
+git pull --ff-only
+docker compose --profile labs up -d --build
+docker compose --profile labs ps
+curl --retry 10 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8765/api/access
+~~~
+
+如果题目程序有更新，按[动态环境](#labs)重新构建对应镜像并复核绑定。基础版升级省略 `--profile labs`。日常暂停使用 `stop`，重新启动使用 `up -d`。请勿在保留数据时使用 [`docker compose down -v`](https://docs.docker.com/reference/cli/docker/compose/down/)，它会移除项目声明的命名卷。
+
+**恢复演练**　用备份记录的提交在独立主机或隔离项目中准备同版本代码与配置。将可信归档恢复到全新的空卷，确保 UID 10001 可以读写数据，避免混用旧数据库及 WAL 文件。先检查 SQLite 完整性，再验证管理员登录、题库附件、赛事成绩和审计记录。确认无误后再切换流量，保留原卷以便回退。
+
+<a id="faq"></a>
+
+## 常见问题
+
+| 现象 | 优先检查 |
+| --- | --- |
+| Windows 报 `WinError 10048` | 用 `Get-NetTCPConnection -LocalPort 8000,5173,8765 -State Listen` 查看占用进程。区分开发端口和 Compose 端口，避免重复启动 |
+| 远程浏览器打不开 8765 | 默认仅绑定服务器回环地址。先在服务器执行 `curl`，再检查 SSH 隧道的本机端口 |
+| 改了 `.env` 仍无法登录 | 确认连接的是开发库还是 Compose 卷。已有账号沿用数据库中的密码，不能靠重新生成配置重置 |
+| 教师看不到导入或发布入口 | 除公共题库权限外，分别检查批量导入、发布练习权限以及题目归属 |
+| 选手题库为空 | 检查题目是否为可用版本并已发布为练习。仅创建公共题库草稿不会公开 |
+| 环境一直排队或提示离线 | 检查 `worker`、`LAB_LIMIT`、镜像标签与 ID、镜像启用状态、挂载路径和 Worker 日志 |
+| 拓扑看不到容器 IP | 题目使用隔离网络，入口由平台统一鉴权。请从「我的环境」进入对应实例 |
+
+## 解谜题资料来源
 
 - [24 点数字组合](https://github.com/maitrix-org/llm-reasoners/blob/main/examples/ToT/game24/data/24.csv) 使用前 15 组数字。
 - [分水问题](https://github.com/mety-solutions/milk) 使用 12、7、5 升量出 1 升的经典题设。
 - [数独](https://github.com/grantm/sudoku-exchange-puzzle-bank) 使用公有领域 easy.txt 前六盘。
 - 页面、交互、判题及容器服务独立编写，未打包第三方网页代码。
-
-## Ubuntu Docker 教学服务
-
-先在隔离的 Linux Docker 主机测试。只在受信任主机运行调度程序，Docker socket 等同高权限，仅 worker 挂载。API、教学容器、前端均不挂载。禁止把 Docker API 暴露在公网。默认监听 127.0.0.1，适用于 SSH 隧道。若使用受控的校内网，可在 .env 设 CYBERRANGE_BIND 为虚拟机私网地址。公网机保持默认值，正式对外服务前另行配置域名、HTTPS 和访问控制。
-
-先备份原数据库、storage、.env 和已有 Compose 卷。使用 Docker Compose v2。在项目根目录 .env 中设置仅服务器使用的 ADMIN_PASSWORD。以下命令会启动平台与独立调度服务。
-
-    docker build --target lesson -t cyberrange-lesson:v3 .
-    docker compose --profile labs up -d --build
-    docker compose --profile labs ps
-    docker compose logs --tail 50 worker
-
-从客户端用 ssh -N -L 8765:127.0.0.1:8765 用户名@服务器地址 建立隧道，浏览器访问 http://127.0.0.1:8765。若端口占用可更改第一个端口。仅启动 Windows 开发服务器不会启动 Docker 服务，静态练习仍可用。
-
-容器仅运行本项目内置应用。独立 worker 在容器内部通过回环 HTTP 读取本次生成的教学材料，平台把材料作为纯文本嵌入题面，服务端独立核对答案摘要。没有开放容器端口，也不转发容器 HTML。每人一个日常练习环境，每场比赛每个参赛单位一个环境。正式比赛申请优先，同级按申请顺序分配。默认上限 8 个。小内存主机建议在 .env 中设置 LAB_LIMIT=3，支持 1–8 个。每个 128 MiB、0.5 核。就绪起 30 分钟，可续期两次，每次 15 分钟。关闭或回收后再次启动将生成新材料。超时、正确作答、赛事结束或下架后自动回收。调度服务重启会核对当前数据库的实例，异常中断后教学进程最长约 65 分钟自行退出。
-
-「环境管理」可查看队列和实例，「查看资源监控」显示 CPU 和内存采样，「管理环境」可强制回收。停止平台前先在工作台回收实例并确认清空，再执行 docker compose --profile labs down。不要删除数据卷。
-
-### 回归与容量测试
-
-    python -m backend.test_training
-
-默认在临时数据库测试真实 HTTP 应用和模拟调度器。以下命令只在闲置测试机执行，单独测试 48 个模拟账号（12 个并发请求线程）、以下示例限制为 3 个真实实例和 45 个排队申请。使用临时数据库和单独的实例标识，输出批次耗时和实例资源用量。这里的耗时不是公网延迟。避免与正式办赛共用容量。
-
-    docker build --target lesson -t cyberrange-lesson:v3 .
-    docker build --target worker -t cyberrange-worker:verify .
-    docker run --rm --network none -e LAB_LIMIT=3 -v /var/run/docker.sock:/var/run/docker.sock cyberrange-worker:verify python -m backend.test_training --docker
-
-## Ubuntu Compose（仅静态功能）
-
-在根目录 .env 设置至少 10 位的 ADMIN_PASSWORD。执行 docker compose up -d --build 后在虚拟机内访问 http://127.0.0.1:8765 。Nginx 与 API 独立部署，数据库保存到 game 卷，与本地开发数据独立。不要提交密码或运行数据。
