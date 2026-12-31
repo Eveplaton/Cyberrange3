@@ -205,6 +205,7 @@ def restore(tid: int, r: Request):
             c.execute("update events set phase=? where id=?", (state, i))
             if state == "草稿":
                 c.execute("delete from schedules where event=?", (i,))
+                c.execute("delete from event_stops where event=?", (i,))
                 c.execute("update rules set until_at=null where event=?", (i,))
         c.execute("delete from trash where id=?", (tid,))
         return "已恢复，请检查发布状态与赛程"

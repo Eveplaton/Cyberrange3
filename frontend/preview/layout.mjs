@@ -65,9 +65,34 @@ try {
     start: now - 1600,
     finish: now + 9256,
   };
+  // Only browser fixtures use this timeline. No demo scores are persisted.
+  const rounds = [
+    [0,0],[1,1],[2,2],[3,0],[1,6],[0,4],[5,3],[2,5],[4,2],[3,5],
+    [0,7],[2,8],[1,4],[0,9],[3,3],[4,5],[1,11],[2,4],[0,13],[0,10]
+  ];
+  const screenGame={...game,phase:"比赛中",notices:[["比赛进入最后阶段，请及时保存解题过程。",""]],
+    trend:rounds.map(([i,t],k)=>[game.ranks[i][0],tasks[t].points,new Date((now-1500+k*72)*1000).toISOString().slice(0,19)]),
+    trendTasks:rounds.map(([,t])=>tasks[t].id)
+  };
+  let current="";
   let guest = false;
   await p.route("**/*", (r) => {
     const path = new URL(r.request().url()).pathname;
+    if (path === "/api/admin/teaching"){
+      const daily=Array.from({length:30},(_,i)=>[new Date((now+28800-(29-i)*86400)*1000).toISOString().slice(0,10),8+i+Math.round(24*Math.sin(i*4)**2),5+Math.floor(i/2)]);
+      return r.fulfill({json:{daily,active:42,passed:38,unit:"人",start:daily[0][0],today:daily.at(-1)[0],
+        questions:tasks.map((t,i)=>({id:t.id,title:t.name,category:t.cat,learners:35-i,solved:35-i-(i*7%19),attempts:daily[i][1]+daily[i+15][1]}))}})
+    }
+    if (path === "/api/growth") {
+      const activity=Array.from({length:112},(_,i)=>[
+        new Date((now+28800-(111-i)*86400)*1000).toISOString().slice(0,10),
+        i>105?i-105:Math.max(0,Math.floor(16*Math.abs(Math.sin(i*32.9+1.9)*Math.sin(i*.41)))-2)
+      ]);
+      return r.fulfill({json:{activity,streak:6,tasks:tasks.map((q,i)=>({
+        id:q.id,title:q.name,category:q.cat,difficulty:q.level,saved:i%3===0,
+        passed:[0,1,3,4,5,6,7,9,10,13,15].includes(i)?1:null,last:null
+      }))}});
+    }
     if (!path.startsWith("/api/"))
       return r.fulfill({
         path: "dist" + (path === "/" ? "/index.html" : path),
@@ -77,7 +102,7 @@ try {
         path === "/api/access"
           ? {
               user: guest ? null : "Alice",
-              rights: Array.from({ length: 14 }, (_, i) => !guest),
+              rights: Array.from({ length: 15 }, (_, i) => !guest),
               users: [],
               assigned: [],
               roles: [],
@@ -131,7 +156,7 @@ try {
               : path === "/api/events"
                 ? matches
                 : path === "/api/events/1"
-                  ? game
+                  ? (current==="screen"?screenGame:game)
                   : [],
     });
   });
@@ -141,15 +166,36 @@ try {
     ["home", "", ".feature"],
     ["guest", "", ".hero"],
     ["practice", "practice", ".problemTitle"],
+    ["growth", "growth", ".growCalendar"],
     ["arena", "events/1", ".task"],
     ["admin", "users", ".arow b"],
+    ["screen","events/1",".task"],
+    ["teaching","users",".arow b"],
     ["lobby", "events", ".eventCard"],
     ["tools", "tools", ".tb33"],
   ]) {
+    current=name;
     guest = name === "guest";
     await p.goto("about:blank");
     await p.goto("http://localhost/#/" + path);
+    await p.setViewportSize({width:1366,height:768});
     await p.locator(ready).first().waitFor();
+    if(name==="screen"){
+      await p.getByRole("button",{name:"赛事大屏"}).click();
+      await p.locator(".msPlot").waitFor();
+      await p.getByRole("button",{name:"全屏展示"}).click();
+      await p.getByRole("button",{name:"退出全屏"}).waitFor();
+      await p.setViewportSize({width:1536,height:950});
+      await shot("match-demo");
+      await p.getByRole("button",{name:"退出全屏"}).click();
+      await p.waitForFunction(()=>!document.fullscreenElement)
+    }
+    if(name==="teaching"){
+      await p.getByRole("button",{name:"教学分析",exact:true}).click();
+      await p.locator(".insTable").waitFor();
+      await p.setViewportSize({width:1440,height:920});
+      await shot("teaching-demo")
+    }
     await p.evaluate(() => document.fonts.ready.then(() => true));
     for (const mode of ["light", "dark"]) {
       if (mode === "dark") await p.locator(".theme-toggle").first().click();
@@ -189,6 +235,10 @@ try {
                 : false,
           };
         });
+        if(name==="growth"&&width===1366){
+          await p.waitForTimeout(300);
+          await p.screenshot({path:dir+"growth-demo-"+mode+".png",fullPage:true});
+        }
         if (excess > 0 || nav > 1 || overlap)
           issues.push([name, width, excess, nav, overlap]);
         if (width === 1366 && ["practice", "admin"].includes(name)) {

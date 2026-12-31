@@ -1,4 +1,5 @@
 import { Importer, Recycle, EventRow } from "./Management";
+import { Teaching } from "./Insights";
 import { Resources } from "./Resources";
 import { Brand } from "./components/navigation/Brand";
 import { Modal, Pager, Pick, Find } from "./components/ui";
@@ -76,12 +77,14 @@ export function Desk({
         ["公共题库", r[3], BookOpen],
         ["批量导入", r[3] && r[8], ArrowUpRight],
         ["练习发布", r[3] && r[5], CalendarDays],
+        ["教学分析", r[14], Activity],
       ],
     ],
     [
       "Docker 资源",
       [
         ["资源概览", res, Activity],
+        ["资源监控", r[7], LayoutDashboard],
         ["镜像管理", r[7] || r[12], Layers],
         ["容器管理", monitor, Box],
         ["网络拓扑", r[13], Network],
@@ -197,14 +200,25 @@ export function Desk({
               </button>
             )}
           </div>
-          {page === "批量导入" && r[8] ? (
+          {page === "教学分析" && r[14] ? (
+            <Teaching
+              events={managed.filter((e) =>
+                ["已结束", "复现中"].includes(e.phase),
+              )}
+            />
+          ) : page === "批量导入" && r[8] ? (
             <Importer done={() => set("公共题库")} />
           ) : page === "回收站" && r[11] ? (
             <Recycle />
           ) : page === "练习发布" && r[5] ? (
             <Library key="release" practice />
-          ) : ["资源概览", "镜像管理", "容器管理", "网络拓扑"].includes(page) &&
-            res ? (
+          ) : [
+              "资源概览",
+              "资源监控",
+              "镜像管理",
+              "容器管理",
+              "网络拓扑",
+            ].includes(page) && res ? (
             <Resources key={page} s={s} page={page} />
           ) : page === "安全中心" && s.user === "admin" ? (
             <Security />

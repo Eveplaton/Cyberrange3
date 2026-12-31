@@ -45,7 +45,7 @@ export function Listing({
                       : "")
                 }
               >
-                {c.phase}
+                {c.pausedAt ? "已暂停" : c.hold ? "暂缓开赛" : c.phase}
               </span>
               <small>{c.mode === "team" ? "团队赛" : "个人赛"}</small>
               {c.registrationStatus && (
@@ -202,7 +202,11 @@ export function Home({
               <div className="featureCopy">
                 <div className="row">
                   <i />
-                  {match ? match.phase : "日常训练"}
+                  {match
+                    ? match.pausedAt
+                      ? "已暂停"
+                      : match.phase
+                    : "日常训练"}
                 </div>
                 <h2>{match?.title || recent[0]?.title || "探索下一道题"}</h2>
                 <div className="row countdown">
@@ -210,7 +214,12 @@ export function Home({
                     <>
                       <Clock3 />{" "}
                       {match.finish ? (
-                        <b>剩余 {time(Math.max(0, match.finish - now))}</b>
+                        <b>
+                          剩余{" "}
+                          {time(
+                            Math.max(0, match.finish - (match.pausedAt ?? now)),
+                          )}
+                        </b>
                       ) : (
                         "手动赛程"
                       )}
@@ -235,7 +244,9 @@ export function Home({
                   }
                 >
                   {match
-                    ? "继续比赛"
+                    ? match.pausedAt
+                      ? "查看比赛"
+                      : "继续比赛"
                     : recent.length
                       ? tried.length
                         ? "继续练习"
@@ -340,7 +351,12 @@ export function Home({
               )}
             </section>
             <section className="surface pad progress">
-              <h2>练习进度</h2>
+              <div className="between">
+                <h2>练习进度</h2>
+                <a className="link" href="#/growth">
+                  个人中心 →
+                </a>
+              </div>
               <div className="progressChart">
                 <div
                   className="ring"

@@ -7,7 +7,7 @@ from .security import router
 
 def accepted(request: Request):
     if request.client:
-        with db() as c:
+        with db(readonly=True) as c:
             require(
                 not c.execute(
                     "select 1 from denied where ip=? and until>unixepoch()",
@@ -23,7 +23,12 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None,
 )
-from . import management, resources
+from . import management, resources, live, teaching, coach
+app.include_router(coach.router, prefix="/api")
+
+app.include_router(teaching.router, prefix="/api/admin")
+
+app.include_router(live.router, prefix="/api")
 
 app.include_router(management.router, prefix="/api")
 app.include_router(resources.router, prefix="/api/admin")

@@ -11,6 +11,8 @@ export type Summary = {
   title: string;
   description: string;
   phase: string;
+  pausedAt?: number | null;
+  hold?: boolean;
   start: number | null;
   finish: number | null;
   judge: boolean;
@@ -45,6 +47,10 @@ export type Game = Pick<Summary, "id" | "title" | "description" | "phase"> & {
     status: string;
     note: string;
   }[];
+  myScore?: number | null;
+  pausedAt?: number | null;
+  hold?: boolean;
+  stopReason?: string;
   approved: boolean;
   captain: boolean;
   canRegister: boolean;
@@ -77,6 +83,7 @@ export type Game = Pick<Summary, "id" | "title" | "description" | "phase"> & {
   options: string[];
   roster: [string, string][];
   me: string | null;
+  trendTasks?: number[] | null;
   trend: [string, number, string][];
   ranks: [string, number][];
   done: number[];

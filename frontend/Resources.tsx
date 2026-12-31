@@ -1,4 +1,6 @@
 import { useEffect, useState, useRef } from "react";
+import { Nodes, type NodeStatus } from "./Coach";
+import { Monitor } from "./Insights";
 import { api, type Access } from "./api";
 import {
   Box,
@@ -11,6 +13,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 type Row = {
+  node?: string;
   id: number;
   event: number;
   eventName: string;
@@ -43,11 +46,18 @@ type ImageRow = {
   running: number;
   builtin: boolean;
 };
-type Snapshot = {
+export type Snapshot = {
+  nodes?: NodeStatus[];
   online: boolean;
   at: number;
   now: number;
   limit: number;
+  policy?: {
+    reserve: number;
+    active: number;
+    sharedFree: number;
+    other: number;
+  };
   rows: Row[];
   images: ImageRow[];
   apps: Record<string, string>;
@@ -58,7 +68,13 @@ type Snapshot = {
     total?: number;
     diskTotal?: number;
   };
-  history: { minute: number; active: number }[];
+  history: {
+    minute: number;
+    active: number;
+    cpu: number | null;
+    memory: number;
+    disk: number;
+  }[];
   recent: { at: string; op: string; target: string }[];
   tasks: { id: number; tag: string; kind: string; state: string }[];
   bank: number | null;
@@ -131,7 +147,14 @@ export function Resources({ s, page }: { s: Access; page: string }) {
   if (!d) return <p>{err || "读取资源快照…"}</p>;
   const online = d.online && !err;
   const run: Run = async (path, body, question) => {
-    if (!online || busy || (question && !confirm(question))) return;
+    // Reservations are database settings. A stopped Worker can pick them up on startup.
+    if (
+      err ||
+      (!online && path !== "reservation" && path !== "node-drain") ||
+      busy ||
+      (question && !confirm(question))
+    )
+      return;
     lock(true);
     try {
       tell(await api<string>("admin/" + path, body));
@@ -151,7 +174,7 @@ export function Resources({ s, page }: { s: Access; page: string }) {
         "运行实例",
         current.filter((x) => x.status === "running").length + " / " + d.limit,
       ],
-      ["空闲名额", Math.max(0, d.limit - used)],
+      ["物理空闲", Math.max(0, d.limit - used)],
       ["排队申请", current.length - used],
     );
   if (s.rights[7] || s.rights[12])
@@ -177,7 +200,7 @@ export function Resources({ s, page }: { s: Access; page: string }) {
         </small>
         <small>
           采样 {when(d.at)}{" "}
-          {d.now - d.at > 20 || !online ? "· 数据可能过期" : ""}
+          {d.now - d.at > 40 || !online ? "· 数据可能过期" : ""}
         </small>
         <button onClick={() => refresh((n) => n + 1)}>
           <RefreshCw size={14} />
@@ -186,10 +209,80 @@ export function Resources({ s, page }: { s: Access; page: string }) {
       </div>
       {(err || msg) && <p role="status">{err || msg}</p>}
       {page !== "网络拓扑" && <Metrics values={cards} />}
-      {page === "镜像管理" ? (
+      {["资源概览", "资源监控"].includes(page) &&
+        (s.rights[6] || s.rights[7]) && (
+          <Nodes
+            nodes={d.nodes ?? []}
+            limit={d.limit}
+            busy={busy || !!err}
+            allow={s.rights[6]}
+            toggle={(n) =>
+              run(
+                "node-drain",
+                { name: n.name, drain: !n.drain },
+                (n.drain ? "恢复" : "暂停") + n.name + " 接单？",
+              )
+            }
+          />
+        )}
+      {page === "资源监控" && s.rights[7] ? (
+        <>
+          <Monitor d={d} failed={!!err} />
+          <Overview d={d} eventsOnly />
+        </>
+      ) : page === "镜像管理" ? (
         <Images d={d} run={run} can={s.rights[12]} ready={writable} />
       ) : page === "资源概览" ? (
-        <Overview d={d} />
+        <>
+          {d.policy && (
+            <div className="box34 reserve41">
+              <div className="between wrap">
+                <h3>比赛预留</h3>
+                <b>
+                  {online
+                    ? `预留生效 ${d.policy.active} 席 · 练习可用 ${d.policy.sharedFree} 席`
+                    : "可提前设置，Worker 上线后执行"}
+                </b>
+              </div>
+              <p>
+                仅动态题比赛启用。定时赛提前 15
+                分钟预留，手动赛从开赛起预留。满载时等待自然释放，不会关闭已有练习。
+              </p>
+              {s.rights[6] && (
+                <form
+                  key={d.policy.reserve}
+                  className="row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const reserve = Number(
+                      new FormData(e.currentTarget).get("reserve"),
+                    );
+                    void run(
+                      "reservation",
+                      { reserve },
+                      "确认设置比赛预留为 " + reserve + " 席？",
+                    );
+                  }}
+                >
+                  <label>
+                    预留名额{" "}
+                    <select name="reserve" defaultValue={d.policy.reserve}>
+                      {Array.from({ length: d.limit + 1 }, (_, i) => (
+                        <option key={i} value={i}>
+                          {i} / {d.limit}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button className="btn primary" disabled={busy || !!err}>
+                    保存预留
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+          <Overview d={d} />
+        </>
       ) : (
         <Instances
           d={d}
@@ -202,11 +295,17 @@ export function Resources({ s, page }: { s: Access; page: string }) {
     </div>
   );
 }
-function Overview({ d }: { d: Snapshot }) {
+function Overview({
+  d,
+  eventsOnly = false,
+}: {
+  d: Snapshot;
+  eventsOnly?: boolean;
+}) {
   const { stats, history } = d;
   return (
     <>
-      {stats.total && (
+      {!eventsOnly && stats.total && (
         <div className="box34">
           <h3>主机资源</h3>
           {(["cpu", "memory", "disk"] as const).map((k, i) => (
@@ -277,6 +376,7 @@ function Overview({ d }: { d: Snapshot }) {
                 "lab-start": "申请实例",
                 "lab-close": "回收申请",
                 "lab-extend": "延长时限",
+                "lab-reserve": "调整预留",
               } as Record<string, string>
             )[x.op] || x.op}
           </div>
@@ -593,6 +693,7 @@ function Instances({
               #{x.id} · {x.title}
             </h3>
             {Object.entries({
+              调度节点: x.node ?? "—",
               所属: x.eventName + " / " + x.owner,
               平台状态: state[x.status],
               容器状态: x.state,

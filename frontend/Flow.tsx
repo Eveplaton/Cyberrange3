@@ -56,7 +56,7 @@ export function Timer({ g }: { g: Game }) {
   const before = ["报名中", "草稿"].includes(g.phase);
   const at = before ? g.start : g.finish;
   if (!at || ["已结束", "复现中"].includes(g.phase)) return null;
-  const n = Math.max(0, at - now);
+  const n = Math.max(0, at - (g.pausedAt || now));
   return (
     <div className="clock">
       {before ? "距开赛" : "距结束"}　
@@ -101,15 +101,17 @@ export function Controls({ g, open }: { g: Game; open: Open }) {
           <button
             key={v}
             className={v === "已结束" ? "danger" : "green"}
-            disabled={!ready}
+            disabled={!ready || !!g.pausedAt}
             onClick={() => open("切换阶段", v)}
           >
             {phases[v]}
           </button>
         ))}
-        {!g.options.length && g.start && g.phase !== "复现中" && (
-          <small>按赛程自动切换</small>
-        )}
+        {!g.options.length &&
+          g.start &&
+          !g.hold &&
+          !g.pausedAt &&
+          g.phase !== "复现中" && <small>按赛程自动切换</small>}
       </div>
     </div>
   );

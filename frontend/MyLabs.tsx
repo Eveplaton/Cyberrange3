@@ -13,6 +13,7 @@ type Lab = {
   status: "running" | "starting" | "queued" | "closing";
   expires: number | null;
   position: number | null;
+  queueNote?: string;
   renewals: number;
   mode: "review" | "match" | "practice";
 };
@@ -35,6 +36,26 @@ export function MyLabs({ onLoad }: { onLoad?: (value?: List) => void }) {
     [busy, lock] = useState(false),
     [step, reload] = useState(0),
     [now, tick] = useState(0);
+  const previous = useRef<Lab[]>([]);
+  const [ready, notify] = useState("");
+  useEffect(() => {
+    if (!data) return;
+    const started = data.rows.find(
+      (x) =>
+        x.status === "running" &&
+        previous.current.some(
+          (old) =>
+            old.id === x.id && ["queued", "starting"].includes(old.status),
+        ),
+    );
+    previous.current = data.rows;
+    if (started) notify(started.title);
+  }, [data]);
+  useEffect(() => {
+    if (!ready) return;
+    const id = setTimeout(() => notify(""), 6500);
+    return () => clearTimeout(id);
+  }, [ready]);
   const refresh = () => reload((n) => n + 1);
   useEffect(() => {
     let live = true,
@@ -133,6 +154,22 @@ export function MyLabs({ onLoad }: { onLoad?: (value?: List) => void }) {
         <span>我的环境</span>
         {rows.length > 0 && <span className="count">{rows.length}</span>}
       </button>
+      {ready &&
+        !active &&
+        createPortal(
+          <button
+            className="labReady41"
+            type="button"
+            onClick={() => {
+              notify("");
+              window.dispatchEvent(new Event("labs-show"));
+            }}
+          >
+            <Box size={18} />
+            <span role="status">{ready} 已就绪 · 查看环境</span>
+          </button>,
+          document.body,
+        )}
       {createPortal(
         <dialog
           ref={ref}
@@ -210,7 +247,11 @@ export function MyLabs({ onLoad }: { onLoad?: (value?: List) => void }) {
                       <small>已续期 {x.renewals}/2 次</small>
                     </div>
                   )}
-                  {x.position && <p>排队第 {x.position} 位 · 正式比赛优先</p>}
+                  {x.position && (
+                    <p>
+                      排队第 {x.position} 位 · {x.queueNote || "正式比赛优先"}
+                    </p>
+                  )}
                   <div className="mineActions">
                     {running && data?.online && (
                       <a

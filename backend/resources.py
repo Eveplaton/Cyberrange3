@@ -4,7 +4,7 @@ from .database import db, identity, check, require
 from .training import online, LIVE, FIELDS
 from .management import audit, scalar
 from .images import mapping, IMAGES, NAMES, WEB
-from .worker import LIMIT
+from .readiness import LIMIT, capacity
 
 router = APIRouter()
 perms = {"管理环境", "查看资源监控", "管理镜像", "查看拓扑"}
@@ -68,6 +68,9 @@ def instances(c, p):
                 "select '自主练习',json_extract(body,'$.title') from editions where item=? and version=?",
                 (task, x["version"]),
             ).fetchone()
+        if p.intersection({"管理环境", "查看资源监控"}):
+            assigned = c.execute("select node from placements where id=?", (i,)).fetchone()
+            x["node"] = assigned[0] if assigned else ("—" if x["status"] == "queued" else "local")
         x.update(
             tag=launch[0] if launch else tags.get(x["kind"]),
             eventName=info[0] if info else "历史记录",
@@ -86,7 +89,7 @@ def instances(c, p):
 @router.get("/images")
 @router.get("/topology")
 def snapshot(r: Request, response: Response):
-    with db() as c:
+    with db(readonly=True) as c:
         _, p = identity(c, r)
         path = r.url.path.split("/")[-1]
         require(
@@ -120,6 +123,13 @@ def snapshot(r: Request, response: Response):
             at=row[0] if row else 0,
             online=online(c),
             limit=LIMIT,
+            policy=capacity(c, scalar(c, "select unixepoch()")),
+            nodes=items(c, """select w.name,w.capacity,w.drain,
+                (w.ready and w.seen>=unixepoch()-40) as online,
+                (select count(*) from labs l left join placements p on p.id=l.id
+                 where coalesce(p.node,'local')=w.name and l.status in ('running','starting','closing')) as occupied
+                from workers w order by w.name!='local',w.name""")
+                if p.intersection({"管理环境", "查看资源监控"}) else [],
             stats=data if stats else {},
             images=inventory(c) if images else [],
             apps=NAMES,
@@ -128,7 +138,7 @@ def snapshot(r: Request, response: Response):
             tasks=items(c, "select * from operations order by id desc limit 10")
             if images
             else [],
-            history=items(c, "select * from telemetry order by minute")
+            history=items(c, "select * from telemetry where minute>unixepoch()/60-1440 order by minute")
             if stats
             else [],
             recent=items(
@@ -234,3 +244,27 @@ def actions(i: int, data: dict, r: Request):
                 ).rowcount
             check(ok, "实例状态已变化或剩余时间超限，整批未执行")
         return "已提交操作"
+
+
+@router.post("/node-drain")
+def drain(data: dict, r: Request):
+    with db() as c:
+        _, p = identity(c, r)
+        require("管理环境" in p)
+        name, value = data.get("name"), data.get("drain")
+        check(isinstance(name, str) and name != "local" and type(value) is bool, "仅可维护扩展节点")
+        check(c.execute("update workers set drain=? where name=?", (value, name)).rowcount, "节点不存在")
+        audit(r, "node-drain", name + (" 暂停接单" if value else " 恢复接单"))
+        return "节点已暂停接单，运行实例保留" if value else "已允许节点接单"
+
+
+@router.post("/reservation")
+def reservation(data: dict, r: Request):
+    with db() as c:
+        _, p = identity(c, r)
+        require("管理环境" in p)
+        n = data.get("reserve")
+        check(type(n) is int and 0 <= n <= LIMIT, f"预留数量应为 0 至 {LIMIT}")
+        c.execute("insert or replace into lab_policy values(1,?)", (n,))
+        audit(r, "lab-reserve", f"比赛预留 {n}/{LIMIT}")
+        return "已更新比赛预留，不会中断运行中的实例"

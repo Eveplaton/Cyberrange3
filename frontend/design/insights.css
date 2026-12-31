@@ -1,0 +1,256 @@
+.insights {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 16px;
+}
+.insHead,
+.insHead > div,
+.insEnds,
+.insHealth,
+.msNotice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.insHead,
+.insEnds {
+  justify-content: space-between;
+}
+.insights select {
+  min-width: 0;
+  max-width: min(100%, 340px);
+  width: auto;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+}
+.insHead > div {
+  max-width: 100%;
+}
+.insights button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  min-height: 34px;
+  padding: 6px 12px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.insights button:is(:hover, [aria-pressed="true"]) {
+  color: var(--ink);
+  background: var(--tint);
+  border-color: var(--accent);
+}
+.insPanel,
+.insMetrics > div,
+.insMetrics > button {
+  border-radius: 12px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  min-width: 0;
+  text-align: left;
+}
+.insMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.insPanel .insMetrics {
+  margin: 14px 0;
+}
+.insMetrics > button {
+  display: grid;
+  justify-content: stretch;
+  height: auto;
+  gap: 0;
+}
+.insights strong {
+  display: block;
+  font-size: 24px;
+  line-height: 1.4;
+  color: var(--text);
+  margin-top: 6px;
+}
+.insMetrics > :first-child strong {
+  color: var(--accent);
+}
+.insMetrics > :nth-child(2) strong {
+  color: var(--blue);
+}
+.insMetrics > :nth-child(3) strong {
+  color: var(--purple);
+}
+.insights :is(small, p) {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.insights h3 {
+  font-size: 17px;
+  margin: 0;
+}
+.insBars {
+  height: 130px;
+  display: flex;
+  justify-content: space-around;
+  gap: 2px;
+  margin: 16px 0 8px;
+  background: repeating-linear-gradient(
+    0deg,
+    var(--line) 0 1px,
+    transparent 1px 25%
+  );
+}
+.insights .insBars button {
+  flex: 1;
+  display: flex;
+  align-items: end;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.insBars i {
+  display: block;
+  width: 100%;
+  max-width: 48px;
+  background: linear-gradient(var(--spark), var(--accent));
+  border-radius: 4px 4px 0 0;
+}
+.insBars [data-current="true"] i {
+  background: var(--blue);
+}
+.insTable {
+  overflow: auto;
+  max-height: 460px;
+}
+.insTable table {
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.insTable :is(th, td) {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.insTable th {
+  position: sticky;
+  top: 0;
+  background: var(--sub);
+  font-weight: 500;
+}
+.insTable b {
+  color: var(--warn);
+}
+.insTable progress {
+  max-width: 80px;
+  height: 9px;
+  accent-color: var(--accent);
+}
+.insHealth,
+.msNotice {
+  padding: 12px 16px;
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--tint);
+}
+.insHealth.concern {
+  color: var(--warn);
+  background: var(--warm);
+}
+.insChart {
+  display: block;
+  width: 100%;
+  height: 164px;
+  cursor: crosshair;
+}
+.msNotice {
+  flex-wrap: nowrap;
+  overflow-wrap: anywhere;
+}
+.msNotice b {
+  flex: none;
+}
+.msLines .msTitle {
+  flex-wrap: wrap;
+  border: none;
+}
+.msLines .msTitle button {
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.msLines .msTitle i {
+  height: 10px;
+  width: 10px;
+  flex: none;
+  border-radius: 3px;
+}
+.msPlot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  margin: 0 16px;
+}
+.msPlot small {
+  white-space: nowrap;
+  align-self: start;
+}
+.msPlot svg {
+  width: 100%;
+  min-width: 0;
+  height: 104px;
+}
+.msLines .insEnds {
+  margin: 6px 16px 12px 76px;
+}
+.msReplay select {
+  width: auto;
+  max-width: 140px;
+  height: 36px;
+}
+.matchScreen .msHero .clock {
+  color: #acf6da;
+  font-size: 16px;
+  margin: 6px 0 0;
+}
+.matchScreen:fullscreen .msScroll {
+  max-height: 30vh;
+}
+@media (max-width: 900px) {
+  .insMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .insPanel,
+  .insMetrics > div,
+  .insMetrics > button {
+    padding: 12px;
+  }
+  .insights strong {
+    font-size: 19px;
+  }
+  .insights button:not(.insBars button) {
+    min-height: 44px;
+  }
+  .insBars {
+    gap: 1px;
+  }
+  .msLines .msTitle {
+    font-size: 14px;
+  }
+  .msLines .msTitle button {
+    padding: 5px 8px;
+  }
+}

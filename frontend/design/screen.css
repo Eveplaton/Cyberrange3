@@ -1,0 +1,239 @@
+.matchScreen {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+  align-content: start;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.matchScreen:fullscreen {
+  background: var(--bg);
+  overflow: auto;
+  padding: clamp(16px, 3vw, 56px);
+  margin: 0;
+}
+.matchScreen
+  :is(
+    .msHero,
+    .msReplay,
+    .msTitle,
+    .msRow,
+    .msLine,
+    .msTotals,
+    button,
+    label,
+    small
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.matchScreen small,
+.matchScreen p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.matchScreen button {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  border-radius: 8px;
+}
+.matchScreen button:is(:hover, [aria-pressed="true"]) {
+  background: var(--tint);
+  color: var(--ink);
+}
+.matchScreen .msHero {
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 22px 24px;
+  border-radius: 14px;
+  color: white;
+  background:
+    radial-gradient(ellipse at 82% 120%, #28539b, transparent 55%),
+    repeating-radial-gradient(
+      ellipse at 95% 200%,
+      transparent 0 11px,
+      #91eacf16 12px 13px
+    ),
+    linear-gradient(110deg, #07382e, #11263d);
+}
+.msHero h2 {
+  font-size: 22px;
+  margin: 6px 0 0;
+  color: white;
+}
+.msHero > div:first-child {
+  flex: 1 1 230px;
+}
+.msHero small {
+  color: #acf6da;
+}
+.msHero button {
+  background: #ffffff0d;
+  color: white;
+  border-color: #ffffff66;
+}
+.msHero .msTotals {
+  gap: clamp(16px, 3vw, 54px);
+  margin-right: 12px;
+}
+.msHero strong {
+  font-size: 23px;
+  color: white;
+}
+.msGrid {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 16px;
+  min-width: 0;
+}
+.msPane,
+.msReplay {
+  min-width: 0;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.matchScreen .msTitle {
+  padding: 12px 16px;
+  min-height: 60px;
+  font-weight: 600;
+  font-size: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.msTitle > svg,
+.msRow strong {
+  color: var(--accent);
+}
+.msTitle :is(label, button) {
+  margin-left: auto;
+}
+.msTitle label {
+  padding: 0 10px;
+  background: var(--sub);
+  border-radius: 8px;
+  color: var(--muted);
+}
+.msTitle input {
+  width: 100px;
+  min-width: 0;
+  padding: 0;
+  height: 34px;
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+}
+.msScroll {
+  max-height: 40vh;
+  overflow: auto;
+}
+.msScroll p {
+  padding: 16px;
+}
+.matchScreen .msRow {
+  gap: 14px;
+  padding: 11px 16px;
+  min-height: 60px;
+  border-bottom: 1px solid var(--line);
+}
+.msRow:last-child {
+  border: 0;
+}
+.msRow[data-me="true"] {
+  background: var(--tint);
+}
+.msRow > div {
+  flex: 1;
+  min-width: 0;
+}
+.msIndex,
+.msRow span {
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--sub);
+  text-align: center;
+  min-width: 28px;
+}
+.msRow:first-child .msIndex,
+.msRow span {
+  background: var(--warm);
+  color: var(--warn);
+}
+.msTrack {
+  height: 5px;
+  background: var(--sub);
+  border-radius: 4px;
+  margin: 6px 0;
+}
+.msTrack i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--spark));
+}
+.msTasks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr));
+  gap: 16px;
+  padding: 16px;
+}
+.msTasks > div {
+  background: var(--sub);
+  padding: 14px;
+  border-radius: 9px;
+}
+.msTasks .msTrack {
+  background: var(--line);
+  margin: 12px 0;
+}
+.msTasks .msLine {
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: var(--blue);
+}
+.msLine small {
+  color: var(--purple);
+}
+.msReplay {
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  font-size: 13px;
+}
+.msReplay input[type="range"] {
+  flex: 1;
+  min-width: 100px;
+  accent-color: var(--accent);
+  padding: 0;
+}
+@media (max-width: 850px) {
+  .msGrid {
+    grid-template-columns: 100%;
+  }
+  .matchScreen .msHero {
+    gap: 14px;
+    padding: 16px;
+  }
+  .matchScreen .msRow {
+    padding: 12px;
+    gap: 8px;
+  }
+  .matchScreen button {
+    min-height: 44px;
+  }
+  .msReplay input[type="range"] {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .msReplay {
+    justify-content: space-between;
+  }
+  .matchScreen {
+    grid-template-columns: 100%;
+  }
+}

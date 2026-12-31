@@ -177,6 +177,8 @@ def sample(engine, cli):
         )
         c.execute(
             "insert or replace into telemetry values(unixepoch()/60,?,?,?,?)",
-            (rate, used, space, len(nodes)),
+            (rate, used, space, c.execute(
+                "select count(*) from labs where status='running'"
+            ).fetchone()[0]),
         )
         c.execute("delete from telemetry where minute<=unixepoch()/60-1440")

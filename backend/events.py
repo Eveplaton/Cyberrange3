@@ -1,3 +1,4 @@
+from .audit import record
 from . import invites
 import re, secrets
 from fastapi import APIRouter, Request, HTTPException
@@ -5,7 +6,8 @@ from .database import db, identity, require, check
 from .questions import questions
 
 from .registration import active, entries, available, rules, configure_rules, register
-from .schedule import configure, timing, sync
+from .schedule import configure, timing, sync, snapshot
+from .readiness import checks, blockers
 
 router = APIRouter()
 transitions = {
@@ -54,8 +56,7 @@ def context(c, r, eid):
 
 @router.get("")
 def events(r: Request):
-    with db() as c:
-        now = sync(c)
+    with snapshot() as (c, now):
         user, perms = identity(c, r)
         return [
             dict(
@@ -68,15 +69,20 @@ def events(r: Request):
                 team=team,
                 registrationStatus=status,
                 now=now,
-                tools=invites.options(c, i)["tools"],
+                tools=bool(tools),
+                pausedAt=paused,
+                hold=bool(held),
                 start=start,
                 finish=end,
                 judge=user == owner or f"event:{i}" in perms,
             )
-            for i, t, d, p, n, team, owner, start, end, mode, status in c.execute(
+            for i, t, d, p, n, team, owner, start, end, mode, status, tools, paused, held in c.execute(
                 """
-            select e.id,title,description,phase,(select count(*) from entries where event=e.id and status='已通过'),m.name,e.owner,s.start,s.finish,r.mode,reg.status
-            from events e join rules r on r.event=e.id left join schedules s on s.event=e.id left join members m on m.event=e.id and m.login=? left join entries reg on reg.event=e.id and reg.name=m.name where e.id not in (select ref from trash where kind='event') order by e.id desc""",
+            select e.id,title,description,phase,(select count(*) from entries where event=e.id and status='已通过'),m.name,e.owner,s.start,s.finish,r.mode,reg.status,
+                   coalesce(o.tools,1),case when h.kind='pause' then h.at end,h.kind='hold'
+            from events e join rules r on r.event=e.id left join schedules s on s.event=e.id left join event_options o on o.event=e.id
+            left join event_stops h on h.event=e.id left join members m on m.event=e.id and m.login=?
+            left join entries reg on reg.event=e.id and reg.name=m.name where e.id not in (select ref from trash where kind='event') order by e.id desc""",
                 (user,),
             )
             if p != "草稿" or user == owner or f"event:{i}" in perms
@@ -101,8 +107,7 @@ def create(data: dict, r: Request):
 
 @router.get("/{eid}")
 def detail(eid: int, r: Request):
-    with db() as c:
-        now = sync(c)
+    with snapshot(detail=eid) as (c, now):
         user, me, (title, description, phase, cut, owner), judge = context(c, r, eid)
         ranks = c.execute(
             """select t.name,coalesce(sum(a.points),0) score from squads t
@@ -148,7 +153,23 @@ def detail(eid: int, r: Request):
         from .library import attachments
         from .reports import overview
 
+        stop = c.execute("select kind,at,reason from event_stops where event=?", (eid,)).fetchone()
+        personal = c.execute(
+            "select coalesce(sum(points),0) from scores where event=? and name=? and practice=0 and points>0",
+            (eid, me),
+        ).fetchone()[0] if me and allowed else None
+        # The chart and replay must use exactly the same ordered, public solves.
+        timeline = c.execute(
+            """select name,points,at,task from scores where event=? and points>0
+               and practice=0 and (? is null or id<=?) order by id""",
+            (eid, cut, cut),
+        ).fetchall()
+        replay = show_tasks and phase in ("比赛中", "封榜中", "已结束", "复现中")
         return dict(
+            myScore=personal,
+            pausedAt=stop[1] if stop and stop[0] == "pause" else None,
+            hold=bool(stop and stop[0] == "hold"),
+            stopReason=stop[2] if stop and (judge or stop[0] == "pause") else "",
             now=now,
             rule=rule,
             entries=reg,
@@ -202,11 +223,8 @@ def detail(eid: int, r: Request):
             roster=roster,
             me=me,
             ranks=ranks,
-            trend=c.execute(
-                """select name,points,at from scores where event=? and points>0
-                and practice=0 and (? is null or id<=?) order by id""",
-                (eid, cut, cut),
-            ).fetchall(),
+            trend=[row[:3] for row in timeline],
+            trendTasks=[row[3] for row in timeline] if replay else None,
             done=done,
             history=history,
             options=[]
@@ -216,6 +234,13 @@ def detail(eid: int, r: Request):
         )
 
 
+@router.get("/{eid}/readiness")
+def readiness(eid: int, r: Request):
+    with snapshot() as (c, now):
+        require(context(c, r, eid)[3])
+        return dict(now=now, items=checks(c, eid, now))
+
+
 @router.post("/{eid}/{op}")
 def change(eid: int, op: str, data: dict, r: Request):
     value = str(data.get("value", "")).strip()
@@ -223,6 +248,35 @@ def change(eid: int, op: str, data: dict, r: Request):
         now = sync(c)
         user, me, (_, _, phase, _, _), judge = context(c, r, eid)
         require(user)
+        stop = c.execute("select kind,at from event_stops where event=?", (eid,)).fetchone()
+        if op in ("pause", "resume", "extend"):
+            require(judge)
+            check(phase in ("比赛中", "封榜中"), "当前阶段不允许此操作")
+            check(1 <= len(value) <= 160, "请填写不超过 160 字的操作原因")
+            minutes = data.get("minutes")
+            if op == "pause":
+                check(not stop, "比赛已暂停")
+                c.execute("insert into event_stops values(?, 'pause', ?, ?)", (eid, now, value))
+                label = "暂停比赛"
+            elif op == "resume":
+                check(stop and stop[0] == "pause", "比赛尚未暂停")
+                delay = max(0, now-stop[1])
+                c.execute("""update schedules set finish=finish+?,
+                    freeze=case when freeze>? then freeze+? else freeze end where event=?""",
+                    (delay, stop[1], delay, eid))
+                c.execute("delete from event_stops where event=?", (eid,))
+                label = "恢复比赛"
+            else:
+                check(timing(c, eid)[2] and type(minutes) is int and 1 <= minutes <= 180,
+                      "仅定时赛可加时，每次 1 至 180 分钟")
+                c.execute("update schedules set finish=finish+? where event=?", (minutes*60, eid))
+                label = f"延长 {minutes} 分钟"
+            c.execute("insert into notices(event,body) values(?,?)", (eid, f"{label} · {value}"))
+            r.state.audit_target = f"赛事 #{eid} · {label} · {value[:80]}"
+            record(c, r, 200)
+            return label + "成功"
+        if stop and stop[0] == "pause":
+            check(op not in ("submit", "phase"), "比赛暂停中，请等待恢复")
         if op in (
             "create",
             "join",
@@ -269,6 +323,7 @@ def change(eid: int, op: str, data: dict, r: Request):
                 r.state.audit_target = f"赛事 #{eid} · {team}" + (
                     " · " + value if op in ("leave", "transfer-captain") else ""
                 )
+            record(c, r, 200)
             return result
         if op == "submit":
             require(
@@ -308,6 +363,7 @@ def change(eid: int, op: str, data: dict, r: Request):
                 "insert into scores(event,name,task,points,practice) values(?,?,?,?,?)",
                 (eid, me, i, score, int(phase == "复现中")),
             )
+            record(c, r, 200)
             return (
                 ("练习完成，不计分" if phase == "复现中" else f"回答正确 +{score}")
                 if score
@@ -388,19 +444,8 @@ def change(eid: int, op: str, data: dict, r: Request):
             if phase == "草稿" and start:
                 check(start > now, "开赛时间已过，请编辑赛程")
             if value in ("报名中", "比赛中"):
-                check(
-                    not c.execute(
-                        "select 1 from (select event,task,item from origins union select event,task,item from saved_sources) o join releases r on o.item=r.item join questions q on o.event=q.event and o.task=q.id where o.event=? and q.deleted=0",
-                        (eid,),
-                    ).fetchone(),
-                    "已有赛题公开练习过，请先更换",
-                )
-                check(
-                    c.execute(
-                        "select 1 from questions where event=? and deleted=0", (eid,)
-                    ).fetchone(),
-                    "请先创建至少一道题目",
-                )
+                reason = blockers(checks(c, eid, now))
+                check(not reason, reason)
             if value == "已结束":
                 c.execute("update rules set ended=? where event=?", (now, eid))
             cutoff = (
@@ -413,7 +458,6 @@ def change(eid: int, op: str, data: dict, r: Request):
             c.execute(
                 "update events set phase=?,cutoff=? where id=?", (value, cutoff, eid)
             )
-        from .audit import record
 
         r.state.audit_target = (
             f"{eid}:{value}" if op in ("phase", "remove") else f"赛事 #{eid}"

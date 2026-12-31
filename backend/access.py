@@ -10,7 +10,7 @@ router = APIRouter()
 
 @router.get("/access")
 def access(r: Request):
-    with db() as c:
+    with db(readonly=True) as c:
         user, perms = identity(c, r)
         users = (
             c.execute("select login,active from users order by login").fetchall()

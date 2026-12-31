@@ -1,10 +1,13 @@
 from time import time
-from .database import check
+from contextlib import contextmanager
+from .database import check, db
+from .readiness import checks, blockers
 
 
 def configure(c, eid, data):
     if "start" not in data:
         return
+    c.execute("delete from event_stops where event=? and kind='hold'", (eid,))
     start, freeze, end = (data.get(k) for k in ("start", "freeze", "finish"))
     if not all(x is None for x in (start, freeze, end)):
         check(
@@ -28,15 +31,45 @@ def timing(c, eid):
     ).fetchone() or (None, None, None)
 
 
+
+# Inspect a consistent snapshot first. Re-check inside a write transaction if due.
+DUE = """
+    select e.id,e.phase,s.start,s.freeze,s.finish from events e join schedules s on s.event=e.id
+    where e.id not in (select ref from trash where kind='event')
+    and e.id not in (select event from event_stops)
+    and ((e.phase='报名中' and s.start<=:now)
+        or (e.phase='比赛中' and s.freeze<=:now)
+        or (e.phase in ('比赛中','封榜中') and s.finish<=:now))"""
+
+
+@contextmanager
+def snapshot(*, detail=None):
+    with db(readonly=True) as c:
+        now = int(time())
+        # Listing an editable invitation may retire a mismatched old code.
+        editable = detail and c.execute(
+            "select 1 from invites where event=? and revoked=0 and used is null and expires>? limit 1",
+            (detail, now),
+        ).fetchone()
+        if not editable and not c.execute(DUE, {"now": now}).fetchone():
+            yield c, now
+            return
+    with db() as c:
+        yield c, sync(c)
+
+
 def sync(c):
-    # Run before reads and submissions in the same write transaction.
     now = int(time())
-    for eid, phase, start, freeze, end in c.execute(
-        """
-        select e.id,e.phase,s.start,s.freeze,s.finish from events e join schedules s on s.event=e.id
-        where e.id not in (select ref from trash where kind='event') and e.phase in ('报名中','比赛中','封榜中') and s.start<=?""",
-        (now,),
-    ).fetchall():
+    for eid, phase, start, freeze, end in c.execute(DUE, {"now": now}).fetchall():
+        if phase == "报名中" and now < end:
+            reason = blockers(checks(c, eid, now))
+            if reason:
+                c.execute("insert into event_stops values(?, 'hold', ?, ?)", (eid, now, reason))
+                c.execute(
+                    "insert into audit(actor,op,target) values('system','start-held',?)",
+                    (f"赛事 #{eid} · {reason[:120]}",),
+                )
+                continue
         next_phase = (
             "已结束"
             if now >= end

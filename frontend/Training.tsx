@@ -53,6 +53,7 @@ type Info = Instance & {
   online: boolean;
   enabled: boolean;
   position?: number;
+  queueNote?: string;
   material?: string;
   now: number;
 };
@@ -117,6 +118,8 @@ export function useData<T>(path: string, period = 0) {
       }
     }
     void load();
+    if (path.startsWith("environments/"))
+      window.addEventListener("labs-change", load);
     const timer = period
       ? setInterval(() => {
           if (!document.hidden) void load();
@@ -124,6 +127,7 @@ export function useData<T>(path: string, period = 0) {
       : undefined;
     return () => {
       live = false;
+      window.removeEventListener("labs-change", load);
       clearInterval(timer);
     };
   }, [path, refresh, period]);
@@ -176,7 +180,11 @@ export function Lab({
       {d && !d.online && (
         <p>环境服务暂不可用，请联系管理员检查 Docker 服务。</p>
       )}
-      {d?.position && <p>队列第 {d.position} 位 · 正式比赛优先</p>}
+      {d?.position && (
+        <p>
+          队列第 {d.position} 位 · {d.queueNote || "正式比赛优先"}
+        </p>
+      )}
       {d?.status === "running" && d.expires && (
         <p>
           剩余 {Math.max(0, Math.ceil((d.expires - d.now) / 60))} 分钟 · 已续期{" "}
@@ -367,12 +375,15 @@ export function Monitor({ canClose }: { canClose: boolean }) {
     </div>
   );
 }
+import { Coach } from "./Coach";
 function DetailView({
+  inMatch,
   q,
   back,
   save,
   refresh,
 }: {
+  inMatch: boolean;
   q: Q;
   back: () => void;
   save: () => void;
@@ -431,6 +442,13 @@ function DetailView({
             <h2>{q.title}</h2>
             <QuickTools />
             <Preview text={d.prompt} />
+            {!inMatch && (
+              <Coach
+                key={String(d.history[0]?.[0]) + ":" + d.history.length}
+                id={q.id}
+                version={d.version}
+              />
+            )}
             {d.sample && (
               <details>
                 <summary>查看提示</summary>
@@ -484,7 +502,15 @@ function DetailView({
     </>
   );
 }
-export function Practice({ user, open }: { user: string | null; open: Open }) {
+export function Practice({
+  user,
+  open,
+  inMatch,
+}: {
+  user: string | null;
+  open: Open;
+  inMatch: boolean;
+}) {
   const { data, error, reload } = useData<Q[]>("practice");
   const [id, select] = useState(() =>
       Number(
@@ -584,6 +610,7 @@ export function Practice({ user, open }: { user: string | null; open: Open }) {
         <DetailView
           key={focused.id + "-" + focused.version}
           q={focused}
+          inMatch={inMatch}
           save={() => save(focused)}
           back={() => {
             select(0);

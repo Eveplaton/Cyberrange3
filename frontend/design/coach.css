@@ -1,0 +1,119 @@
+.coach50 {
+  margin-top: 24px;
+  background: linear-gradient(135deg, var(--bluebg), var(--violet));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+}
+.coach50 h3,
+.nodes50 h3,
+.coachSteps,
+.node50,
+.suggest50 a small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.coach50 h3,
+.nodes50 h3 {
+  font-size: 16px;
+  margin: 0;
+}
+.coach50 h3 svg {
+  color: var(--purple);
+}
+.coach50 p,
+.nodes50 p {
+  margin: 8px 0 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.coach50 button,
+.node50 button {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 8px;
+}
+.coach50 button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--on);
+}
+.coachHint {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.coachHint small {
+  display: block;
+  margin: 8px 0;
+  color: var(--muted);
+}
+.coachHint p {
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.suggest50 > div + div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+.suggest50 a {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: linear-gradient(115deg, var(--surface) 44%, var(--tint));
+  color: var(--ink);
+}
+.suggest50 a:nth-child(2) {
+  background: linear-gradient(115deg, var(--surface) 44%, var(--bluebg));
+  color: var(--blue);
+}
+.suggest50 a:nth-child(3) {
+  background: linear-gradient(115deg, var(--surface) 44%, var(--violet));
+  color: var(--purple);
+}
+.suggest50 a:hover {
+  border-color: currentColor;
+}
+.suggest50 a span {
+  font-size: 13px;
+}
+.suggest50 a b {
+  font-size: 16px;
+  color: var(--text);
+}
+.suggest50 a small {
+  justify-content: space-between;
+}
+.node50 {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  gap: 16px;
+}
+.node50 b {
+  min-width: 110px;
+}
+.node50 progress {
+  accent-color: var(--accent);
+  height: 9px;
+  width: min(180px, 45%);
+}
+@media (max-width: 750px) {
+  .suggest50 > div + div {
+    grid-template-columns: 100%;
+    gap: 8px;
+  }
+  .coach50 button,
+  .node50 button {
+    min-height: 44px;
+  }
+  .node50 {
+    gap: 8px;
+  }
+}

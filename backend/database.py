@@ -1,5 +1,6 @@
 import os, sqlite3
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
+from threading import Lock
 from fastapi import HTTPException
 from argon2 import PasswordHasher
 
@@ -19,24 +20,38 @@ permissions = [
     "管理回收站",
     "管理镜像",
     "查看拓扑",
+    "查看教学分析",
 ]
 
 
+# SQLite has a single writer. Queue local writers before BEGIN IMMEDIATE
+# instead of making every request thread race through SQLite's busy retries.
+# The DB transaction still coordinates separate processes (API / worker).
+_writer = Lock()
+
+
 @contextmanager
-def db():
-    c = sqlite3.connect(os.getenv("DB", "game.db"))
-    try:
-        with c:
-            c.execute("begin immediate")
-            yield c
-    finally:
-        c.close()
+def db(*, readonly=False):
+    with nullcontext() if readonly else _writer:
+        c = sqlite3.connect(os.getenv("DB", "game.db"))
+        try:
+            with c:
+                if readonly:
+                    c.execute("pragma query_only=on")
+                    c.execute("begin")
+                else:
+                    c.execute("begin immediate")
+                yield c
+        finally:
+            c.close()
 
 
 with db() as c:
     c.executescript("""
 
     begin immediate;
+    create table if not exists event_stops(event integer primary key, kind text, at integer, reason text);
+    create table if not exists lab_policy(id integer primary key check(id=1), reserve integer not null);
     create table if not exists trash(id integer primary key autoincrement,kind text,ref integer,title text,previous text,actor text,at int default(unixepoch()),unique(kind,ref));
     create table if not exists batches(token text primary key,actor text,hash text,expires int);
     create table if not exists bindings(kind text primary key,tag text);
@@ -71,6 +86,9 @@ with db() as c:
     create table if not exists members(event integer,login text,name text,primary key(event,login));
     create table if not exists scores(id integer primary key,event integer,name text,task integer,points integer,practice integer,at text default current_timestamp);
     create unique index if not exists event_once on scores(event,name,task,practice) where points>0;
+    create index if not exists score_history on scores(event,name,id);
+    create index if not exists official_scores on scores(event,id) where practice=0 and points>0;
+    create index if not exists notices_event on notices(event,id);
     create table if not exists users(login text primary key, password text, active integer default 1, team text);
     create table if not exists sessions(token text primary key, login text, expires integer);
     create table if not exists grants(role text, perm text, primary key(role,perm));
@@ -79,11 +97,15 @@ with db() as c:
     create table if not exists saved_sources(item integer primary key,event int,task int);
     create table if not exists favorites(login text,item int,primary key(login,item));
     create table if not exists trials(id integer primary key,login text,item int,version int,correct int,at int default(unixepoch()));
+    create index if not exists personal_activity on trials(login,at);
     create index if not exists training_progress on trials(item,version,login,correct);
     create table if not exists lab_tasks(event int,task int,kind text,primary key(event,task));
     create table if not exists labs(id integer primary key autoincrement,event int,task int,version int,owner text,mode text,kind text,status text,created int default(unixepoch()),expires int,renewals int default 0,material text,digest text,memory text,cpu text);
+    create index if not exists labs_active on labs(status,mode,id);
     create unique index if not exists lab_owner on labs(event,owner) where status in ('queued','starting','running','closing');
     create table if not exists images(tag text primary key,enabled int default 1,present int default 0,image_id text);
+    create table if not exists workers(name text primary key,capacity integer,seen integer,ready integer,drain integer default 0);
+    create table if not exists placements(id integer primary key,node text not null);
     create table if not exists runtime(pool text primary key,seen int default 0,ready int default 0);
     insert into runtime(pool) select lower(hex(randomblob(16))) where not exists(select 1 from runtime);
     create table if not exists audit(actor text, op text, target text, at text default current_timestamp);

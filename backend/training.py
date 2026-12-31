@@ -2,15 +2,16 @@ import hashlib, json, sqlite3
 from typing import Literal
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import FileResponse
+from .audit import record
 from .database import db, identity, check, require
-from .schedule import sync
+from .schedule import sync, snapshot
 from .events import context
 from .registration import active
 from .library import body, filemeta, physical, storage
 from .images import NAMES as APPS, IMAGES, WEB, call, available
 import httpx
 from fastapi import HTTPException
-from .worker import LIMIT
+from .readiness import LIMIT, online, capacity
 
 router = APIRouter()
 LIVE = "('queued','starting','running','closing')"
@@ -60,6 +61,43 @@ def publish(item: int, r: Request, data: dict):
             (item, v, online),
         )
         return "已发布" if online else "已下架"
+
+
+@router.get("/growth")
+def growth(r: Request, response: Response):
+    """Personal activity in UTC+8. Keep history independent of current releases."""
+    from datetime import date, timedelta
+
+    with db(readonly=True) as c:
+        user, _ = identity(c, r)
+        require(user)
+        response.headers["Cache-Control"] = "private, no-store"
+        today = date.fromisoformat(c.execute("select date('now','+8 hours')").fetchone()[0])
+        days = dict(c.execute(
+            """select date(at,'unixepoch','+8 hours'),count(*) from trials
+               where login=? group by 1""", (user,)
+        ))
+        streak = 0
+        while (today - timedelta(days=streak)).isoformat() in days:
+            streak += 1
+        tasks = []
+        for item, raw, passed, last, saved in c.execute(
+            """select r.item,e.body,max(t.correct),max(t.at),
+                      exists(select 1 from favorites where item=r.item and login=?)
+               from releases r join editions e using(item,version)
+               left join trials t on t.item=r.item and t.version=r.version and t.login=?
+               where r.online=1 group by r.item order by r.item""", (user,user)
+        ):
+            q = json.loads(raw)
+            tasks.append(dict(id=item, title=q["title"], category=q.get("category") or "综合",
+                              difficulty=q.get("difficulty") or "未分级",
+                              passed=passed, last=last, saved=bool(saved)))
+        activity = []
+        for offset in reversed(range(112)):
+            day = (today - timedelta(days=offset)).isoformat()
+            activity.append([day, days.get(day, 0)])
+        from .coach import recommend
+        return dict(activity=activity, streak=streak, tasks=tasks, recommendations=recommend(tasks))
 
 
 @router.get("/practice")
@@ -147,12 +185,6 @@ def favorite(item: int, data: dict, r: Request):
         )
 
 
-def online(c):
-    return bool(
-        c.execute("select ready and seen>=unixepoch()-40 from runtime").fetchone()[0]
-    )
-
-
 def verify(c, event, task, owner, version, mode, value):
     row = c.execute(
         """select id,digest from labs where event=? and task=? and owner=? and version=? and mode=?
@@ -213,11 +245,22 @@ def scope(c, r, event, task):
     return me, "review" if phase == "复现中" else "match", 0, row[0]
 
 
+def queue_note(c, event, mode, now):
+    if event and c.execute("select 1 from event_stops where event=?", (event,)).fetchone():
+        return "赛事暂停，恢复后继续分配"
+    if mode != "match":
+        slots = capacity(c, now)
+        if slots["active"] and not slots["sharedFree"]:
+            return f"比赛预留 {slots['active']} 席，等待共享名额"
+    return "正式比赛优先"
+
+
 def queue_position(c, mode, i):
     return c.execute(
-        """select count(*) from labs where status='queued' and
-            ((mode='match')>? or ((mode='match')=? and id<=?))""",
-        (mode == "match", mode == "match", i),
+        """select count(*) from labs where status='queued'
+            and (id=? or event not in (select event from event_stops))
+            and ((mode='match')>? or ((mode='match')=? and id<=?))""",
+        (i, mode == "match", mode == "match", i),
     ).fetchone()[0]
 
 
@@ -230,6 +273,7 @@ def status(c, event, task, owner, mode, v, now, kind):
     info = dict(row) if row else {"status": "idle"}
     if row and row["status"] == "queued":
         info["position"] = queue_position(c, mode, row["id"])
+        info["queueNote"] = queue_note(c, event, mode, now)
     if info["status"] != "running" or info["expires"] <= now or not online(c):
         info.pop("material", None)
     return dict(**info, enabled=bool(available(c, kind)), online=online(c), now=now)
@@ -238,10 +282,9 @@ def status(c, event, task, owner, mode, v, now, kind):
 @router.get("/environments")
 def mine(r: Request, response: Response):
     response.headers["Cache-Control"] = "private, no-store"
-    with db() as c:
+    with snapshot() as (c, now):
         user, _ = identity(c, r)
         require(user)
-        now = sync(c)
         ready = online(c)
         rows = c.execute(
             f"""select l.id,l.event,l.task,l.owner,l.mode,l.version,l.kind,l.status,
@@ -296,6 +339,7 @@ def mine(r: Request, response: Response):
                     team=owner if rule == "team" else None,
                     status=state,
                     position=position,
+                    queueNote=queue_note(c, event, mode, now) if position else None,
                     expires=expires,
                     renewals=renewals,
                 )
@@ -305,8 +349,7 @@ def mine(r: Request, response: Response):
 
 @router.get("/environments/{event}/{task}")
 def get_lab(event: int, task: int, r: Request, response: Response):
-    with db() as c:
-        now = sync(c)
+    with snapshot() as (c, now):
         owner, mode, v, kind = scope(c, r, event, task)
         response.headers["Cache-Control"] = "private, no-store"
         return status(c, event, task, owner, mode, v, now, kind)
@@ -333,6 +376,8 @@ def action(
             check(row[1:4] == (task, mode, v), "已有其他环境，请先关闭或等待回收")
             r.state.audit_target += f" · 实例 #{row[0]}"
         if action == "start":
+            check(not event or not c.execute("select 1 from event_stops where event=?", (event,)).fetchone(),
+                  "比赛已暂停，暂不能启动新环境")
             check(online(c), "环境服务暂不可用")
             if event:
                 check(
@@ -364,7 +409,9 @@ def action(
             )
         elif row:
             c.execute("update labs set status='closing' where id=?", (row[0],))
-        return status(c, event, task, owner, mode, v, now, kind)
+        info = status(c, event, task, owner, mode, v, now, kind)
+        record(c, r, 200)
+        return info
 
 
 @router.get("/admin/environments")

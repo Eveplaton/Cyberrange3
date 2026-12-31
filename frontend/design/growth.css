@@ -1,0 +1,299 @@
+.growth {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 100%;
+  padding: 24px 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.growth
+  :is(
+    .growHead,
+    .growStats > div,
+    .growFilters,
+    .growLegend,
+    .growNext,
+    .growTask,
+    h2,
+    .growLegend small
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.growth :is(.growHead, .growLegend, .growNext) {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.growth :is(h1, h2, h3) {
+  margin: 0;
+}
+.growth h2 {
+  font-size: 18px;
+}
+.growth h2 svg {
+  color: var(--accent);
+}
+.growth p,
+.growth small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.growth p {
+  margin: 6px 0 0;
+}
+.growth .btn svg {
+  width: 16px;
+  height: 16px;
+}
+.growStats,
+.growGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.growGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.growStats > div,
+.growPanel {
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  min-width: 0;
+}
+.growStats > div {
+  padding: 16px 20px;
+}
+.growStats strong {
+  display: block;
+  font-size: 21px;
+}
+.growStats i {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--accent);
+}
+.growStats > div:nth-child(2) i {
+  color: var(--warn);
+}
+.growStats > div:nth-child(3) i {
+  color: var(--purple);
+}
+.growStats > div:nth-child(4) i {
+  color: var(--blue);
+}
+.growCalendar {
+  display: grid;
+  gap: 4px;
+  margin: 16px auto;
+  align-items: center;
+  max-width: 505px;
+}
+.growCalendar small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.growth [data-heat] {
+  display: block;
+  aspect-ratio: 1;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  min-width: 0;
+  border: 0;
+  border-radius: 4px;
+  padding: 0;
+  background: var(--sub);
+}
+.growth [data-heat="1"] {
+  background: color-mix(in srgb, var(--accent) 25%, var(--surface));
+}
+.growth [data-heat="2"] {
+  background: color-mix(in srgb, var(--accent) 50%, var(--surface));
+}
+.growth [data-heat="3"] {
+  background: color-mix(in srgb, var(--accent) 75%, var(--surface));
+}
+.growth [data-heat="4"] {
+  background: var(--accent);
+}
+.growth [data-heat][aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.growLegend {
+  margin: 10px 0;
+}
+.growLegend i[data-heat] {
+  width: 12px;
+  border-radius: 3px;
+}
+.growLegend small {
+  gap: 4px;
+}
+.growRadar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px auto;
+}
+.growRadar svg {
+  width: 46%;
+  max-width: 262px;
+}
+.growRadar > div {
+  flex: 1;
+  min-width: 0;
+}
+.growRadar button {
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  background: none;
+  border: 0;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+  border-radius: 8px;
+}
+.growRadar button:is(:hover, [aria-pressed="true"]),
+.growFilters button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--ink);
+}
+.growRadar b {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.growRadar strong {
+  color: var(--accent);
+  min-width: 38px;
+  text-align: right;
+}
+.growNext {
+  margin: 16px 0;
+  padding: 20px;
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse at 88% 120%, #28539b, transparent 56%),
+    repeating-radial-gradient(
+      ellipse at 95% 200%,
+      transparent 0 11px,
+      #91eacf18 12px 13px
+    ),
+    linear-gradient(110deg, #07382e, #11263d);
+}
+.growNext small {
+  color: #aff2db;
+}
+.growNext h3 {
+  font-size: 18px;
+  margin-top: 6px;
+  color: white;
+}
+.growNext .btn.primary {
+  background: var(--on);
+  color: var(--accent);
+  border: 0;
+}
+[data-theme="dark"] .growNext .btn.primary {
+  background: var(--accent);
+  color: var(--on);
+}
+.growFilters select {
+  max-width: 160px;
+}
+.growTask {
+  padding: 12px 6px;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+}
+.growTask b {
+  flex: 1;
+}
+.growTask svg {
+  width: 16px;
+  color: var(--muted);
+}
+.growTask:hover {
+  color: var(--accent);
+}
+.growth summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+#learning {
+  scroll-margin-top: 80px;
+}
+@media (max-width: 1000px) {
+  .growGrid {
+    grid-template-columns: 100%;
+  }
+  .growStats > div {
+    padding: 12px;
+  }
+}
+@media (max-width: 700px) {
+  .growth {
+    gap: 12px;
+    padding-top: 10px;
+  }
+  .growStats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .growPanel {
+    padding: 14px;
+  }
+  .growStats strong {
+    font-size: 17px;
+  }
+  .growStats i {
+    width: 30px;
+    height: 32px;
+  }
+  .growStats i svg {
+    width: 18px;
+  }
+  .growCalendar {
+    gap: 3px;
+  }
+  .growCalendar small {
+    font-size: 10px;
+  }
+  .growRadar {
+    flex-direction: column;
+  }
+  .growRadar svg {
+    width: 205px;
+  }
+  .growRadar > div {
+    width: 100%;
+  }
+  .growFilters {
+    flex-wrap: wrap;
+  }
+  .growth .btn,
+  .growRadar button {
+    min-height: 44px;
+  }
+  .growNext {
+    padding: 14px;
+  }
+  .growTask .category {
+    max-width: 35%;
+    white-space: normal;
+  }
+}

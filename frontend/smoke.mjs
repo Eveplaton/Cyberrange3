@@ -14,6 +14,10 @@ const proc = spawn(
     cwd: "..",
     env: {
       ...process.env,
+      LAB_LIMIT: "4",
+      CR_COACH_MODEL: "",
+      CR_HTTPS: "0",
+      CR_CAPTCHA: "0",
       DB: join(folder, "test.db"),
       ADMIN_PASSWORD: password,
     },
@@ -136,6 +140,13 @@ try {
   await click("选入比赛 (1)");
   await page.getByText("已更新赛事题目").waitFor();
   await click("赛事管理");
+  await page.getByText(/无阻断项/).waitFor();
+  await click("预览赛题");
+  await page.locator(".preview41 button").first().click();
+  if (await page.locator('.shade input[name="value"]').count())
+    throw Error("preview allows submission");
+  await click("×");
+  await click("收起预览");
   await click("发布并开放报名");
   await click("确认");
   await click("×");
@@ -147,6 +158,20 @@ try {
       fullPage: true,
     });
   }
+  await click("资源概览");
+  const policy = page.locator('select[name="reserve"]');
+  if ((await policy.inputValue()) !== "2")
+    throw Error("expected two reserved slots");
+  await policy.selectOption("1");
+  page.once("dialog", (d) => d.accept());
+  await click("保存预留");
+  await page.getByText(/已更新比赛预留/).waitFor();
+  await page.waitForFunction(
+    () =>
+      document.querySelector('select[name="reserve"] option:default')?.value ===
+      "1",
+  );
+  console.log("Reservation configuration while Worker offline PASS");
   const visitor = await browser.newContext();
   const denied = await visitor.request.post(
     "http://127.0.0.1:15173/api/access/add",
@@ -210,6 +235,7 @@ try {
   }
   await player.getByRole("button", { name: "player01" }).waitFor();
   await player.locator(".card").filter({ hasText: "新生挑战" }).click();
+  await player.locator(".sync41.active41").waitFor();
   await act("报名参赛");
   await player.locator("input[name=value]").fill("蓝队");
   await act("确认");
@@ -235,17 +261,113 @@ try {
   await click("通过");
   await page.getByText("审核已保存").waitFor();
   await click("赛事管理");
+  await page.locator(".sync41.active41").waitFor();
+  await page.getByText(/无阻断项/).waitFor();
+  if (process.env.V41_PREVIEW) {
+    await page.waitForTimeout(400);
+    await page.screenshot({
+      path: process.env.V41_PREVIEW + "/checks.png",
+      fullPage: true,
+    });
+  }
+  await page.setViewportSize({ width: 360, height: 800 });
+  if (
+    await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+  )
+    throw Error("mobile preflight overflow");
+  await page.setViewportSize({ width: 1366, height: 768 });
   await phase("立即开赛");
   await player.locator(".card").filter({ hasText: "样本统计" }).waitFor();
+  // Simulate a reverse proxy rejecting just the event stream. Keep REST online.
+  await player.route("**/api/live?*", (route) =>
+    route.fulfill({ status: 503, body: "Unavailable" }),
+  );
+  await player.reload();
+  await player.getByText("定时刷新", { exact: true }).waitFor();
+  await player.locator(".card").filter({ hasText: "样本统计" }).click();
+  const draft = player.locator('input[placeholder="输入答案"]');
+  await draft.fill("未提交草稿");
+  await click("暂停比赛");
+  await field("reason", "赛场设备维护");
+  await click("确认暂停比赛");
+  await player
+    .locator(".alert41")
+    .filter({ hasText: "比赛已暂停" })
+    .first()
+    .waitFor({ timeout: 12000 });
+  if (!(await draft.isDisabled())) throw Error("input active during pause");
+  await player.unroute("**/api/live?*");
+  await player.locator(".sync41.active41").waitFor({ timeout: 15000 });
+  await click("恢复比赛");
+  await field("reason", "维护完成");
+  await click("确认恢复比赛");
+  await player.locator(".alert41").waitFor({ state: "hidden" });
+  if (!(await draft.isEnabled()) || (await draft.inputValue()) !== "未提交草稿")
+    throw Error("answer lost on pause");
+  await act("×");
+  console.log("SSE fallback, reconnect, pause and draft preservation PASS");
   await act("首页");
   await player.getByText("继续比赛", { exact: true }).click();
   await player.locator(".card").filter({ hasText: "样本统计" }).click();
+  await phase("冻结公开榜");
+  await player.getByText(/上方积分仅本人或本队可见/).waitFor();
   await player.locator("input[name=value]").fill("3");
   await act("提交答案");
   await player.getByText("回答正确 +250").waitFor();
   await act("×");
-  await phase("冻结公开榜");
+  await player
+    .locator(".stats strong")
+    .filter({ hasText: "250" })
+    .first()
+    .waitFor();
+  if (process.env.V41_PREVIEW) {
+    await player.locator(".theme-toggle").first().click();
+    await player.waitForTimeout(600);
+    await player.screenshot({
+      path: process.env.V41_PREVIEW + "/freeze.png",
+      fullPage: true,
+    });
+  }
+  await act("赛事大屏");
+  await player.locator(".msNotice").waitFor();
+  if (await player.locator(".msPlot").count())
+    throw Error("frozen score chart leaked");
+  await player.getByText("暂无公开解题记录").waitFor();
   await phase("结束并结算");
+  await player.getByText("首解 · 蓝队").waitFor();
+  await act("只看首解");
+  await player.getByLabel("查找队伍").fill("红队");
+  await player.getByText("没有匹配的队伍").waitFor();
+  await player.getByLabel("查找队伍").fill("");
+  const slider = player.getByLabel("回放进度");
+  await slider.press("Home");
+  await player.getByText("暂无公开解题记录").waitFor();
+  await player.getByLabel("回放速度").selectOption("time");
+  await act("播放回放");
+  await player.locator(".msPlot svg").waitFor();
+  await player.getByText("首解 · 蓝队").waitFor();
+  await act("全屏展示");
+  await player.getByRole("button", { name: "退出全屏" }).waitFor();
+  if (process.env.V41_PREVIEW)
+    await player.screenshot({
+      path: process.env.V41_PREVIEW + "/screen43.png",
+    });
+  await act("退出全屏");
+  await player.waitForFunction(() => !document.fullscreenElement);
+  await player.setViewportSize({ width: 360, height: 800 });
+  await player.locator(".matchScreen").scrollIntoViewIfNeeded();
+  await player.waitForTimeout(300);
+  if (
+    await player.evaluate(
+      () => document.documentElement.scrollWidth > innerWidth,
+    )
+  ) {
+    throw Error("screen overflow");
+  }
+  await player.setViewportSize({ width: 1366, height: 768 });
+  console.log(
+    "Match screen: freeze, replay, search, fullscreen and mobile PASS",
+  );
   await act("WriteUp");
   await act("打开报告");
   await player.locator(".writing").fill("## 统计方法\n逐条核对。");
@@ -318,10 +440,84 @@ try {
   }
   await act("题库");
   await player.locator(".problemTitle").filter({ hasText: "记录归类" }).click();
+  await act("1 · 读懂题意");
+  await act("本地 AI 讲解");
+  await player.getByText(/未配置本地模型/).waitFor();
+  await act("2 · 梳理思路");
+  await player.getByText(/把已知条件/).waitFor();
+  if (process.env.V41_PREVIEW)
+    await player.screenshot({
+      path: process.env.V41_PREVIEW + "/coach50.png",
+      fullPage: true,
+    });
   await act("收藏");
   await player.getByLabel("练习答案").fill("7");
   await act("提交答案");
   await player.getByText(/回答正确，已记录/).waitFor();
+  async function checkPanel(name) {
+    await page.waitForTimeout(300);
+    if (process.env.V41_PREVIEW)
+      await page.screenshot({
+        path: process.env.V41_PREVIEW + "/" + name + ".png",
+        fullPage: true,
+      });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.waitForTimeout(200);
+    if (
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      )
+    )
+      throw Error(name + " overflow");
+    await page.setViewportSize({ width: 1366, height: 768 });
+  }
+  await click("教学分析");
+  await click("近 7 天");
+  await page
+    .locator(".insTable tr")
+    .filter({ hasText: "记录归类" })
+    .getByText("100%")
+    .waitFor();
+  await checkPanel("teaching43");
+  await click("仅看有未通过者");
+  await page.getByText("当前条件下暂无题目").waitFor();
+  await page.getByLabel("分析范围").selectOption({ index: 1 });
+  await page
+    .locator(".insTable tr")
+    .filter({ hasText: "样本统计" })
+    .getByText("100%")
+    .waitFor();
+  await click("资源监控");
+  await page.getByText(/该时段暂无采样/).waitFor();
+  // Telemetry fixture only in this browser. The smoke server has no Docker host.
+  await page.route("**/api/admin/resources", async (route) => {
+    const response = await route.fetch();
+    const d = await response.json();
+    d.online = true;
+    d.nodes = [
+      { name: "local", online: 1, drain: 0, capacity: 4, occupied: 0 },
+      { name: "east", online: 1, drain: 0, capacity: 2, occupied: 0 },
+    ];
+    d.at = d.now;
+    d.stats = { cpu: 27, memory: 88, disk: 45 };
+    d.history = Array.from({ length: 60 }, (_, i) => ({
+      minute: Math.floor(d.now / 60) - 59 + i,
+      cpu: 20 + Math.round(Math.sin(i) * 10),
+      memory: i === 59 ? 88 : 40 + Math.floor(i * 0.64 + Math.sin(i) * 4),
+      disk: 45,
+      active: (i + 1) % 5,
+    })).filter((_, i) => i !== 32);
+    await route.fulfill({ response, json: d });
+  });
+  await page.locator(".rail34 button").click();
+  await page.getByText(/内存使用率达到 88%/).waitFor();
+  await page.getByRole("button", { name: "暂停接单" }).waitFor();
+  await checkPanel("monitor43");
+  await click("6 小时");
+  await page.locator(".insMetrics button").filter({ hasText: "CPU" }).click();
+  await page.getByRole("img", { name: "CPU趋势" }).waitFor();
+  await page.unroute("**/api/admin/resources");
+  console.log("V4.3 teaching, contest aggregates and telemetry PASS");
   await act("← 返回题库");
   await player.getByText("4 题", { exact: false }).first().waitFor();
   if (process.env.TRAIN_PREVIEW)
@@ -329,10 +525,57 @@ try {
       path: process.env.TRAIN_PREVIEW,
       fullPage: true,
     });
-  await player
-    .locator(".problemTitle")
-    .filter({ hasText: "日志分析实验室" })
-    .click();
+  await act("player01");
+  await act("个人中心");
+  await player.getByText("近 112 天活跃 1 天，累计提交 1 次").waitFor();
+  if ((await player.locator(".growCalendar button").count()) !== 112)
+    throw Error("heatmap");
+  await player.getByRole("img", { name: "各方向完成率雷达图" }).waitFor();
+  await player.setViewportSize({ width: 1366, height: 820 });
+  const captureGrowth = async (name) => {
+    await player.waitForTimeout(350);
+    const widths = await player
+      .locator(".growCalendar button")
+      .evaluateAll((cells) =>
+        cells.map((c) => c.getBoundingClientRect().width),
+      );
+    if (Math.max(...widths) - Math.min(...widths) > 1)
+      throw Error("heatmap cell sizes");
+    if (process.env.V41_PREVIEW)
+      await player.screenshot({
+        path: process.env.V41_PREVIEW + "/growth-" + name + ".png",
+        fullPage: true,
+      });
+    if (
+      await player.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      )
+    )
+      throw Error("growth overflow " + name);
+  };
+  if (
+    (await player.locator(".suggest50 a").count()) !== 3 ||
+    (await player
+      .locator(".suggest50 a")
+      .filter({ hasText: "记录归类" })
+      .count())
+  )
+    throw Error("recommendations");
+  console.log("V5 coach, fallback and recommendations PASS");
+  await captureGrowth("desktop");
+  await player.locator(".theme-toggle").first().click();
+  await player.setViewportSize({ width: 360, height: 800 });
+  await captureGrowth("mobile");
+  await player.setViewportSize({ width: 1366, height: 768 });
+  await player.getByLabel("路线方向").selectOption("日志分析");
+  await act("只看收藏");
+  await player.getByText("本路线已完成").waitFor();
+  await player.reload();
+  await player.getByText("路线进度 1 / 2").waitFor();
+  await player.locator(".growNext a").click();
+  console.log(
+    "Personal growth, calendar, radar, route filters and deep link PASS",
+  );
   await player.getByText(/环境服务暂不可用/).waitFor();
   // Temporary DB only. This driver exercises UI transitions without enabling a fallback in production.
   const driver = spawn(

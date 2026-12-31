@@ -1,3 +1,5 @@
+import { MatchScreen } from "./MatchScreen";
+import { Preflight, MatchControl } from "./MatchDesk";
 import { Library } from "./Library";
 import { Registration } from "./Registrations";
 import { Reports } from "./Reports";
@@ -74,6 +76,7 @@ export function Lobby({
 export function Arena({
   user,
   bank,
+  connected,
   refresh,
   g,
   open,
@@ -82,6 +85,7 @@ export function Arena({
   g: Game;
   user: string | null;
   bank: boolean;
+  connected: boolean;
   refresh: () => Promise<void>;
   open: Open;
   back: () => void;
@@ -112,13 +116,18 @@ export function Arena({
         <div className="between wrap">
           <h1>{g.title}</h1>
           <div className="badge row">
-            {g.phase}
-            <Timer g={g} />
+            {g.pausedAt ? "已暂停" : g.hold ? "暂缓开赛" : g.phase}
+            {!g.hold && <Timer g={g} />}
           </div>
         </div>
         {g.description && <p className="description">{g.description}</p>}
         <details className="schedule">
           <summary>
+            {user && (
+              <span className={"sync41" + (connected ? " active41" : "")}>
+                {connected ? "实时同步" : "定时刷新"}
+              </span>
+            )}
             {g.rule.mode === "solo" ? "个人赛" : "团队赛"} ·{" "}
             {g.start ? date(g.start) + " – " + date(g.finish) : "手动赛程"} ·{" "}
             {g.judge ? "赛事管理" : g.me || "未报名"}　详情
@@ -143,7 +152,7 @@ export function Arena({
                 <small>
                   {
                     [
-                      "我的积分",
+                      g.rule.mode === "team" ? "本队积分" : "我的积分",
                       "公开排名",
                       "已解题",
                       g.rule.mode === "solo" ? "参赛人数" : "队伍成员",
@@ -153,7 +162,7 @@ export function Arena({
                 <strong>
                   {
                     [
-                      g.ranks[rank]?.[1] || 0,
+                      g.myScore ?? g.ranks[rank]?.[1] ?? 0,
                       rank >= 0 ? "#" + (rank + 1) : "—",
                       pre ? "—" : g.done.length + " / " + g.tasks.length,
                       g.rule.mode === "solo"
@@ -167,6 +176,19 @@ export function Arena({
           ))}
         </div>
       )}
+      {g.hold && (
+        <article className="alert41">
+          暂缓开赛 ·{" "}
+          {g.judge
+            ? g.stopReason + "。修复后请重新编辑赛程，或清空时间改为手动开赛。"
+            : "请等候裁判重新安排赛程。"}
+        </article>
+      )}
+      {!!g.pausedAt && (
+        <article className="alert41" role="status">
+          比赛已暂停 · {g.stopReason}。暂不接受提交，已有环境仍会到期。
+        </article>
+      )}
       {g.notices.length > 0 && (
         <article>
           <b>最新公告</b>
@@ -174,13 +196,18 @@ export function Arena({
         </article>
       )}
       {g.phase === "封榜中" && (
-        <article>公开排名已冻结，仍可提交答案。结束后公布最终分数。</article>
+        <article className="alert41">
+          公开排名已冻结
+          {g.approved ? "，上方积分仅本人或本队可见，仍按有效提交更新" : ""}
+          。结算后公布最终排名。
+        </article>
       )}
       {g.phase === "复现中" && <article>赛后练习不改变正式成绩。</article>}
       <div className="tabs">
         {[
           "赛题",
           "积分榜",
+          ...(g.trendTasks ? ["赛事大屏"] : []),
           "提交记录",
           "公告",
           ...(g.judge ? ["赛事管理", "报名审核"] : []),
@@ -189,7 +216,14 @@ export function Arena({
             ? ["WriteUp"]
             : []),
         ].map((x) => (
-          <button key={x} aria-pressed={tab === x} onClick={() => set(x)}>
+          <button
+            key={x}
+            aria-pressed={tab === x}
+            onClick={() => {
+              set(x);
+              if (x === "WriteUp") void refresh();
+            }}
+          >
             {x === "赛事管理" && <Shield size={16} />}
             {x}
           </button>
@@ -209,7 +243,27 @@ export function Arena({
       {tab === "WriteUp" && (g.judge || g.approved) && (
         <Reports g={g} refresh={refresh} />
       )}
-      {tab === "赛事管理" && g.judge && <Controls g={g} open={open} />}
+      {tab === "赛事管理" && g.judge && (
+        <>
+          <Controls g={g} open={open} />
+          {pre && (
+            <Preflight
+              key={[
+                g.id,
+                g.phase,
+                g.start,
+                g.tasks.length,
+                g.roster.length,
+              ].join("-")}
+              g={g}
+              open={open}
+            />
+          )}
+          {["比赛中", "封榜中"].includes(g.phase) && (
+            <MatchControl g={g} refresh={refresh} />
+          )}
+        </>
+      )}
       {tab === "公告" && (
         <>
           {!g.notices.length && "暂无公告"}
@@ -350,6 +404,9 @@ export function Arena({
           ))}
           {!g.ranks.length && "暂无通过审核的参赛者"}
         </>
+      )}
+      {tab === "赛事大屏" && g.trendTasks && (
+        <MatchScreen key={g.id} g={g} connected={connected} />
       )}
       {tab === "提交记录" && (
         <>

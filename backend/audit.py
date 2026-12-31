@@ -25,6 +25,9 @@ EVENT = {
     "submit",
     "edit",
     "phase",
+    "pause",
+    "resume",
+    "extend",
     "notice",
     "remove",
     "add-question",
@@ -32,6 +35,7 @@ EVENT = {
     "delete-question",
 }
 ROUTES = {
+    "/api/practice/{item}/coach": "practice-coach",
     "/api/practice/{item}/publish": "release",
     "/api/practice/{item}/submit": "practice",
     "/api/practice/{item}/favorite": "favorite",

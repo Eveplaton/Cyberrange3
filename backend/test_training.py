@@ -91,9 +91,51 @@ def run(folder):
     assert get(a, base)["prompt"] == "test"
     post(a, base + "/favorite", saved=True)
     assert post(a, base + "/submit", version=1, value="hidden")
+    assert TestClient(app).get("/api/growth").status_code == 403
+    profile = get(a, "growth")
+    assert len(profile["activity"]) == 112 and profile["activity"][-1][1] == 1
+    assert profile["streak"] == 1 and profile["tasks"][0]["passed"] == 1
+    assert "hidden" not in str(profile) and profile["tasks"][0]["saved"]
+    assert get(b, "growth")["tasks"][0]["passed"] is None
+    assert get(b, "growth")["streak"] == 0
+    with db() as c:
+        c.executemany(
+            """insert into trials(login,item,version,correct,at)
+               values('guest3',?,1,0,unixepoch()-86400*?)""",
+            [(p, n) for n in (0, 0, 1, 3, 111, 112)],
+        )
+    history = get(outsider, "growth")
+    assert history["streak"] == 2 and history["activity"][0][1] == 1
+    assert history["activity"][-1][1] == 2 and sum(v for _, v in history["activity"]) == 5
+    assert history["tasks"][0]["passed"] == 0
+    assert history["recommendations"][0]["id"] == p
+    assert not profile["recommendations"]
+    coach = base + "/coach"
+    tip = post(outsider, coach, version=1, step=1)
+    assert "hidden" not in str(tip) and tip["stage"] == "多次尝试"
+    assert TestClient(app).post("/api/"+coach,json={"version":1,"step":1}).status_code == 403
+    from unittest.mock import patch, Mock
+    response = Mock()
+    response.json.return_value = {"response":"从已知条件出发，想一想哪些信息可以用来验证你的结论？"}
+    with patch.dict(os.environ, CR_COACH_MODEL="test"), patch("backend.coach.httpx.post",return_value=response) as model:
+        assert post(a, coach, version=1, step=2, ai=True)["advice"]
+        assert "hidden" not in str(model.call_args) and "Practice" not in str(model.call_args)
+        import httpx
+        model.side_effect = httpx.ConnectError("offline")
+        assert not post(a, coach, version=1, step=3, ai=True)["advice"]
+    report = get(root,"admin/teaching?days=7")
+    assert report["active"] == 2 and report["passed"] == 1
+    assert report["questions"][0]["attempts"] == 5
+    assert report["questions"][0]["solved"] == 1
+    assert "hidden" not in str(report) and "guest3" not in str(report)
+    assert get(a, "growth")["activity"][-1][1] == 1
     assert get(a, "practice")[0]["saved"] and get(b, "practice")[0]["count"] == 1
     post(root, base + "/publish", online=False, version=2)
     assert a.get(file).status_code == 403
+    assert get(a, "growth")["tasks"] == [] and get(a, "growth")["streak"] == 1
+    post(root, base + "/publish", online=True, version=2)
+    assert get(a, "growth")["tasks"][0]["passed"] is None
+    post(root, base + "/publish", online=False, version=2)
     eid = post(root, "events", title="Class", review="auto")
     event = f"events/{eid}"
     transfer = f"v1/bank/{eid}/transfer"
@@ -110,6 +152,7 @@ def run(folder):
     assert not root.post(
         f"/api/practice/{k}/publish", json={"version": 1, "online": True}
     ).is_success
+    tick(engine)  # Preflight requires the same ready worker as a real match.
     post(root, event + "/phase", value="报名中")
     post(a, event + "/create", value="Group")
     post(b, event + "/join", value=get(a, event)["invite"])
@@ -119,6 +162,8 @@ def run(folder):
     post(root, event + "/phase", value="比赛中")
     assert outsider.get("/api/" + env).status_code == 403
     assert a.get("/api/admin/environments").status_code == 403
+    with db() as c:
+        c.execute("update runtime set ready=0")  # Worker went offline after kickoff.
     assert not a.post("/api/" + env + "/start").is_success
     try:
         tick(engine)

@@ -10,6 +10,7 @@ import "./suite.css";
 import "@fontsource-variable/inter/index.css";
 import "@fontsource-variable/space-grotesk/index.css";
 import { Desk } from "./Portal";
+import { Growth } from "./Growth";
 import { Home } from "./Home";
 import { Brand } from "./components/navigation/Brand";
 import { LogOut, LogIn, Wrench } from "lucide-react";
@@ -37,6 +38,8 @@ import "./design/layout.css";
 import "./design/pages.css";
 import "./design/platform.css";
 import "./design/arrival.css";
+import "./design/competition.css";
+import { watchLive } from "./live";
 
 const accounts: Record<string, string> = {
   修改密码: "password",
@@ -63,6 +66,7 @@ const actions: Record<string, string> = {
 };
 function currentPage() {
   const hash = location.hash;
+  if (hash === "#/growth") return -6;
   if (hash === "#/tools") return -5;
   if (/^#\/practice\/\d+$/.test(hash)) return -4;
   const direct = hash.match(/^#\/events\/(\d+)\/task\/(\d+)$/);
@@ -134,17 +138,19 @@ function App() {
     location.hash =
       id > 0
         ? "/events/" + id
-        : id === -5
-          ? "/tools"
-          : id === -4
-            ? "/practice"
-            : id === -3
-              ? "/mine"
-              : id === -2
-                ? "/events"
-                : id === -1
-                  ? "/users"
-                  : "/";
+        : id === -6
+          ? "/growth"
+          : id === -5
+            ? "/tools"
+            : id === -4
+              ? "/practice"
+              : id === -3
+                ? "/mine"
+                : id === -2
+                  ? "/events"
+                  : id === -1
+                    ? "/users"
+                    : "/";
     setPage(id);
   }
   useEffect(() => {
@@ -159,8 +165,11 @@ function App() {
   }, []);
   const version = useRef(0);
   const lastSync = useRef(0);
+  const [connected, setConnected] = useState(false);
+  const detailVersion = useRef(0);
   async function refresh() {
     const current = ++version.current;
+    const detail = ++detailVersion.current;
     try {
       const [a, l, d] = await Promise.all([
         api<Access>("access"),
@@ -171,7 +180,8 @@ function App() {
       lastSync.current = Date.now();
       set((old) => (JSON.stringify(old) === JSON.stringify(a) ? old : a));
       update((old) => (JSON.stringify(old) === JSON.stringify(l) ? old : l));
-      game((old) => (JSON.stringify(old) === JSON.stringify(d) ? old : d));
+      if (detail === detailVersion.current)
+        game((old) => (JSON.stringify(old) === JSON.stringify(d) ? old : d));
       fail(false);
     } catch {
       if (current === version.current && page > 0) {
@@ -194,17 +204,67 @@ function App() {
   useEffect(() => {
     if (page <= 0) game(undefined);
     if (page > 0 || Date.now() - lastSync.current >= 5000) refresh();
-    const poll = () => {
-      if (!document.hidden) void refresh();
-    };
-    const t = setInterval(poll, 5000);
-    document.addEventListener("visibilitychange", poll);
     return () => {
-      document.removeEventListener("visibilitychange", poll);
       version.current++;
-      clearInterval(t);
+      detailVersion.current++;
     };
   }, [page]);
+  const fastLane =
+    connected &&
+    (page <= 0 || ["报名中", "比赛中", "封榜中"].includes(g?.phase ?? ""));
+  useEffect(() => {
+    const poll = () => {
+      if (
+        !document.hidden &&
+        Date.now() - lastSync.current >= (fastLane ? 23500 : 4300)
+      )
+        void refresh();
+    };
+    const timer = setInterval(poll, 5000);
+    if (!s?.user) document.addEventListener("visibilitychange", poll);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", poll);
+    };
+  }, [fastLane, s?.user, page]);
+  useEffect(() => {
+    if (!s?.user) return;
+    let timer: number | undefined;
+    function changed() {
+      if (page <= 0 || timer !== undefined) return;
+      // Spread the requests after a broadcast, e.g. at the start of a contest.
+      timer = window.setTimeout(async () => {
+        timer = undefined;
+        const ticket = ++detailVersion.current;
+        try {
+          const next = await api<Game>("events/" + page);
+          if (ticket !== detailVersion.current) return;
+          game(next);
+          update((old) =>
+            old.map((e) =>
+              e.id === page
+                ? {
+                    ...e,
+                    phase: next.phase,
+                    finish: next.finish,
+                    pausedAt: next.pausedAt,
+                    hold: next.hold,
+                  }
+                : e,
+            ),
+          );
+        } catch {
+          if (ticket === detailVersion.current) void refresh();
+        }
+      }, Math.random() * 300);
+    }
+    const stop = watchLive(Math.max(0, page), changed, refresh, setConnected);
+    return () => {
+      clearTimeout(timer);
+      detailVersion.current++;
+      stop();
+    };
+  }, [page, s?.user]);
   useEffect(() => {
     const match = location.hash.match(/^#\/events\/(\d+)\/task\/(\d+)$/);
     if (!match || !g || Number(match[1]) !== g.id || !s?.user) return;
@@ -235,7 +295,7 @@ function App() {
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || (modal === "题目" && g?.pausedAt)) return;
     const form = new FormData(e.currentTarget);
     const values: Record<string, unknown> = Object.fromEntries(form);
     for (const key of ["start", "freeze", "finish", "until_at"])
@@ -438,6 +498,22 @@ function App() {
             list={list}
             labs={feed?.user === user ? feed.labs : undefined}
           />
+        ) : page === -6 ? (
+          s.user ? (
+            <Growth
+              key={s.user}
+              user={s.user}
+              events={
+                list.filter((x) => x.registrationStatus === "已通过").length
+              }
+            />
+          ) : (
+            <div className="panel">
+              <button className="btn primary" onClick={() => open("登录")}>
+                登录查看个人中心
+              </button>
+            </div>
+          )
         ) : page === -5 ? (
           locked ? (
             <div className="panel">当前参赛规则暂停提供内置工具箱。</div>
@@ -448,7 +524,16 @@ function App() {
           )
         ) : page === -4 ? (
           <ToolsLocked.Provider value={locked}>
-            <Practice key={s.user} user={s.user} open={open} />
+            <Practice
+              inMatch={list.some(
+                (e) =>
+                  e.registrationStatus === "已通过" &&
+                  ["比赛中", "封榜中"].includes(e.phase),
+              )}
+              key={s.user}
+              user={s.user}
+              open={open}
+            />
           </ToolsLocked.Provider>
         ) : page === -1 && manage ? (
           <Desk
@@ -471,6 +556,7 @@ function App() {
               user={s.user}
               bank={!!s.rights[3]}
               refresh={refresh}
+              connected={connected}
               g={g}
               open={open}
               back={() => go(-2)}
@@ -569,6 +655,12 @@ function App() {
               </small>
             </div>
           </div>
+          {s.user && (
+            <button onClick={() => visit(-6)}>
+              <CircleUserRound />
+              个人中心
+            </button>
+          )}
           <button onClick={() => visit(-3)}>
             <Trophy />
             我的比赛
@@ -746,7 +838,7 @@ function App() {
                 <Preview text={task[3] || "开赛后解锁题目"} />
                 <Files event={g?.id} files={g?.materials[task[5]]} />
                 {task[4] && <pre>{task[4]}</pre>}
-                {g?.labs[task[5]] && !readonly && (
+                {g?.labs[task[5]] && !readonly && !g.pausedAt && (
                   <Lab
                     key={g.id + "-" + task[5]}
                     event={g.id}
@@ -754,8 +846,14 @@ function App() {
                     kind={g.labs[task[5]]}
                   />
                 )}
+                {g?.pausedAt && <p role="status">比赛已暂停，恢复后可提交。</p>}
                 {!readonly && (
-                  <input name="value" required placeholder="输入答案" />
+                  <input
+                    name="value"
+                    disabled={!!g?.pausedAt}
+                    required
+                    placeholder="输入答案"
+                  />
                 )}
               </>
             ) : (
@@ -782,7 +880,10 @@ function App() {
             )}
             {msg && <p role="status">{msg}</p>}
             {!readonly && (
-              <button disabled={busy} className="green">
+              <button
+                disabled={busy || (modal === "题目" && !!g?.pausedAt)}
+                className="green"
+              >
                 {busy
                   ? "处理中…"
                   : modal === "题目"

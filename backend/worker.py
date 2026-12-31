@@ -1,4 +1,4 @@
-"""Single local Docker reconciler. No API endpoint, shell, or user-supplied images."""
+"""Single scheduler with an optional pool of operator-managed Docker endpoints. No API endpoint, shell, or user-supplied images."""
 
 import json, logging, os, subprocess, time, uuid
 from .database import db
@@ -6,7 +6,7 @@ from .schedule import sync
 from .images import IMAGES, WEB, directory, call, available
 import httpx
 
-LIMIT = max(1, min(8, int(os.getenv("LAB_LIMIT", "8"))))
+from .readiness import LIMIT, capacity
 
 
 def cli(*args, timeout=8):
@@ -16,7 +16,8 @@ def cli(*args, timeout=8):
 
 
 class Docker:
-    def __init__(self, pool):
+    def __init__(self, pool, command=cli):
+        self.command = command
         self.pool = pool
         self.checked = 0
         self.prefix = "cr-" + uuid.UUID(pool).hex + "-"
@@ -24,7 +25,7 @@ class Docker:
 
     def list(self):
 
-        lines = cli(
+        lines = self.command(
             "ps",
             "-a",
             "--filter",
@@ -62,7 +63,7 @@ class Docker:
             d.mkdir(mode=0o700, parents=True)
             os.chown(d, 10001, 10001)
             extra = ["--mount", f"type=bind,source={d},target=/socket"]
-        cli(
+        self.command(
             "run",
             "--detach",
             "--rm",
@@ -91,15 +92,16 @@ class Docker:
                 if kind in WEB:
                     return call(self.pool, i, "/exercise")
                 return json.loads(
-                    cli("exec", name, "python", "-B", "/lesson.py", "read")
+                    self.command("exec", name, "python", "-B", "/lesson.py", "read")
                 )
             except (subprocess.CalledProcessError, httpx.HTTPError):
                 time.sleep(0.25)
         raise RuntimeError("lesson not ready")
 
     def remove(self, i):
-        cli("rm", "-f", self.prefix + str(i))
-        self.clean(i)
+        self.command("rm", "-f", self.prefix + str(i))
+        if self.command is cli:
+            self.clean(i)
 
     def stats(self):
         names = [
@@ -113,7 +115,7 @@ class Docker:
             int(n[len(self.prefix) :]): (mem.split("/")[0].strip(), cpu)
             for n, mem, cpu in (
                 line.split("|")
-                for line in cli(
+                for line in self.command(
                     "stats",
                     "--no-stream",
                     "--format",
@@ -134,8 +136,58 @@ def heartbeat(c, ready):
     c.execute("update runtime set seen=unixepoch(),ready=?", (ready,))
 
 
-def tick(engine):
-    current = engine.list()
+def satellites(pool):
+    """Only named, operator-mounted local sockets. No endpoint input from the UI."""
+    import re
+    from functools import partial
+
+    result = {}
+    for spec in filter(None, os.getenv("CR_NODES", "").split(",")):
+        name, size = spec.split(":")
+        if (not re.fullmatch("[a-z][a-z0-9-]{0,23}", name) or name == "local"
+                or name in result or not 1 <= int(size) <= LIMIT or len(result) >= 4):
+            raise ValueError("invalid CR_NODES entry")
+        command = partial(cli, "--host", "unix:///run/cyberrange-nodes/" + name + ".sock", timeout=3)
+        result[name] = (Docker(str(uuid.uuid5(uuid.UUID(pool), name)), command), int(size))
+    return result
+
+
+def scan(engine, extra):
+    inventory = {"local": engine.list()}
+    pins = {}
+    for name, (remote, _) in extra.items():
+        try:
+            current = remote.list()
+            if isinstance(remote, Docker):
+                pins[name] = set(remote.command("image", "ls", "--no-trunc", "--quiet", timeout=3).split())
+            inventory[name] = current
+        except (OSError, subprocess.SubprocessError):
+            logging.warning("Node %s unavailable", name)
+    return inventory, pins
+
+
+def choose_node(c, inventory, pins, kind):
+    # Socket-backed Web exercises must be started on the API host.
+    from .images import mapping
+    tag = mapping(c)[kind]
+    digest = c.execute("select image_id from images where tag=?", (tag,)).fetchone()[0]
+    candidates = []
+    for name, cap in c.execute("select name,capacity from workers where ready=1 and drain=0"):
+        if name not in inventory or (kind in WEB and name != "local"):
+            continue
+        if name in pins and digest not in pins[name]:
+            continue
+        used = c.execute("""select count(*) from labs l left join placements p on p.id=l.id
+            where coalesce(p.node,'local')=? and status in ('starting','running','closing')""", (name,)).fetchone()[0]
+        if used < cap:
+            candidates.append((used/cap, name != "local", name))
+    return min(candidates)[2] if candidates else None
+
+
+def tick(engine, extra=None):
+    extra = extra or {}
+    nodes = {"local": (engine, LIMIT), **extra}
+    inventory, pins = scan(engine, extra)
     with db() as c:
         now = sync(c)
         c.execute(
@@ -145,26 +197,44 @@ def tick(engine):
               ((labs.mode='match' and phase in ('比赛中','封榜中')) or (labs.mode='review' and phase='复现中')))))""",
             (now,),
         )
-        active = dict(
-            c.execute(
-                "select id,status from labs where status in ('running','starting','closing')"
-            )
-        )
-    for i in set(current) | set(active):
-        state = active.get(i)
-        if state == "running" and current.get(i) == "running":
-            continue
-        if i in current:
-            engine.remove(i)
-        elif isinstance(engine, Docker):
-            engine.clean(i)
-        with db() as c:
-            failed = state in ("starting", "running")
-            c.execute(
-                "update labs set status=?,digest=null,material=null where id=? and status in ('running','closing','starting')",
-                ("failed" if failed else "closed", i),
-            )
-            log(c, "lab-failed" if failed else "lab-recycled", i)
+        c.execute("update workers set ready=0 where ready=1")
+        for name, (_, cap) in nodes.items():
+            c.execute("""insert into workers(name,capacity,seen,ready) values(?,?,unixepoch(),?)
+                on conflict(name) do update set capacity=excluded.capacity,
+                seen=case when excluded.ready then excluded.seen else workers.seen end,
+                ready=excluded.ready""", (name, cap, int(name in inventory)))
+        active = {name: {} for name in nodes}
+        for i, state, name in c.execute("""select l.id,l.status,coalesce(p.node,'local')
+                from labs l left join placements p on p.id=l.id
+                where status in ('running','starting','closing')"""):
+            if name in active:
+                active[name][i] = state
+    for name, current in inventory.items():
+        node = nodes[name][0]
+        for i in set(current) | set(active[name]):
+            state = active[name].get(i)
+            if state == "running" and current.get(i) == "running":
+                continue
+            try:
+                if i in current:
+                    node.remove(i)
+                elif isinstance(node, Docker) and name == "local":
+                    node.clean(i)
+            except (OSError, subprocess.SubprocessError):
+                if name == "local":
+                    raise
+                with db() as c:
+                    c.execute("update workers set ready=0 where name=?", (name,))
+                break
+            if not state:
+                continue
+            with db() as c:
+                failed = state in ("starting", "running")
+                c.execute(
+                    "update labs set status=?,digest=null,material=null where id=? and status in ('running','closing','starting')",
+                    ("failed" if failed else "closed", i),
+                )
+                log(c, "lab-failed" if failed else "lab-recycled", i)
     if isinstance(engine, Docker):
         engine.inspect()
         from .inventory import jobs
@@ -174,15 +244,15 @@ def tick(engine):
         if not isinstance(engine, Docker):
             c.execute("update images set present=1")
         heartbeat(c, 1)
-        if (
-            c.execute(
-                "select count(*) from labs where status in ('starting','closing','running')"
-            ).fetchone()[0]
-            >= LIMIT
-        ):
+        slots = capacity(c, now)
+        if slots["occupied"] >= LIMIT:
             return
         job = c.execute(
-            "select id,kind from labs where status='queued' order by (mode='match') desc,id limit 1"
+            """select id,kind from labs where status='queued'
+               and event not in (select event from event_stops)
+               and (mode='match' or ? > 0)
+               order by (mode='match') desc,id limit 1""",
+            (slots["sharedFree"],),
         ).fetchone()
         if not job:
             return
@@ -191,7 +261,12 @@ def tick(engine):
             c.execute("update labs set status='failed' where id=?", (i,))
             log(c, "lab-failed", i)
             return
-        if isinstance(engine, Docker):
+        name = choose_node(c, inventory, pins, kind)
+        if name is None:
+            return
+        node = nodes[name][0]
+        c.execute("insert or replace into placements values(?,?)", (i, name))
+        if isinstance(node, Docker):
             from .images import mapping
 
             tag = mapping(c)[kind]
@@ -202,9 +277,9 @@ def tick(engine):
         c.execute("update labs set status='starting' where id=?", (i,))
     try:
         data = (
-            engine.start(i, kind, pinned)
-            if isinstance(engine, Docker)
-            else engine.start(i, kind)
+            node.start(i, kind, pinned)
+            if isinstance(node, Docker)
+            else node.start(i, kind)
         )
         with db() as c:
             if c.execute(
@@ -215,6 +290,12 @@ def tick(engine):
                 log(c, "lab-ready", i)
     except Exception:
         logging.exception("环境启动失败 #%s", i)
+        if name != "local":
+            # A lost reply can mean the daemon already started the container.
+            # Keep the slot occupied until reconciliation confirms cleanup.
+            with db() as c:
+                c.execute("update workers set ready=0 where name=?", (name,))
+            return
         if isinstance(engine, Docker) and i not in engine.list():
             engine.clean(i)
         with db() as c:
@@ -229,10 +310,11 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with db() as c:
             engine = Docker(c.execute("select pool from runtime").fetchone()[0])
+        extra = satellites(engine.pool)
         next_sample = 0
         while True:
             try:
-                tick(engine)
+                tick(engine, extra)
                 if time.monotonic() >= next_sample:
                     samples = engine.stats()
                     with db() as c:

@@ -1,0 +1,134 @@
+.preflight41,
+.controls41,
+.reserve41 {
+  margin: 16px 0;
+  display: grid;
+  gap: 12px;
+}
+.checks41 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 10px;
+}
+.checks41 > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 10px;
+}
+.checks41 svg {
+  margin-top: 2px;
+  color: var(--accent);
+}
+.checks41 small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.checks41 [data-level="block"] {
+  background: var(--red);
+}
+.checks41 [data-level="block"] :is(svg, b) {
+  color: var(--danger);
+}
+.checks41 [data-level="warn"],
+.alert41 {
+  background: var(--warm);
+}
+.checks41 [data-level="warn"] :is(svg, b),
+.alert41 {
+  color: var(--warn);
+}
+.preview41 {
+  display: grid;
+  gap: 8px;
+}
+.preview41 button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.preview41 button:hover {
+  background: var(--sub);
+}
+.preview41 button b {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.controls41 form {
+  display: grid;
+  gap: 14px;
+}
+.controls41 label {
+  display: grid;
+  gap: 6px;
+}
+.reserve41 label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.reserve41 select {
+  width: auto;
+}
+.controls41 form p,
+.preflight41 p,
+.reserve41 p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.sync41 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 12px;
+  color: var(--muted);
+}
+.sync41::before {
+  content: "";
+  background: currentColor;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.active41 {
+  color: var(--accent);
+}
+.labReady41 {
+  position: fixed;
+  right: 24px;
+  bottom: 36px;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--text);
+  color: var(--surface);
+  border-radius: 10px;
+  box-shadow: 0 6px 30px #0002;
+  max-width: calc(100vw - 32px);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .labReady41 {
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    right: 16px;
+  }
+  .controls41 .row,
+  .preflight41 .row,
+  .reserve41 .row {
+    flex-wrap: wrap;
+  }
+  .controls41 .between,
+  .preflight41 .between {
+    gap: 12px;
+  }
+}
