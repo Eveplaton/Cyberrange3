@@ -1,0 +1,172 @@
+.modelHub {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.modelHub :is(h2, h3, p) {
+  margin: 0;
+}
+.modelHub h3 {
+  font-size: 16px;
+}
+.modelHero,
+.modelEmpty,
+.modelRow {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+.modelHero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: linear-gradient(110deg, var(--bluebg), var(--violet));
+  margin-bottom: 10px;
+}
+.modelHero small {
+  font-weight: 600;
+  color: var(--purple);
+  letter-spacing: 1px;
+}
+.modelHero h2 {
+  margin: 8px 0;
+  font-size: 21px;
+}
+.modelRow {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(140px, 0.5fr) auto;
+  gap: 16px;
+  align-items: center;
+  font-size: 13px;
+}
+.modelHub :is(.row, .between) {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.modelHub :is(b, p, small, h2) {
+  overflow-wrap: anywhere;
+}
+.modelName .row {
+  font-size: 15px;
+}
+.modelName svg {
+  color: var(--purple);
+}
+.modelRow small,
+.modelHero p,
+.modelEmpty p,
+.modelNote,
+.modelForm small {
+  color: var(--muted);
+  display: block;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.modelRow small {
+  margin-top: 4px;
+}
+.modelOps .btn {
+  min-height: 32px;
+  font-size: 13px;
+}
+.modelNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 6px;
+}
+.modelStatus {
+  color: var(--ink);
+}
+.modelHub .modelError,
+.modelForm .modelError {
+  color: var(--danger);
+}
+.modelEmpty {
+  text-align: center;
+  padding: 40px 16px;
+}
+.modelEmpty > svg {
+  color: var(--purple);
+  width: 32px;
+  height: 32px;
+}
+.modelEmpty h3 {
+  margin: 12px 0 6px;
+}
+.modelForm fieldset {
+  display: grid;
+  gap: 12px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.modelForm label:not(:has([type="checkbox"])) {
+  display: grid;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 500;
+}
+.modelForm :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  min-width: 0;
+}
+.modelForm .row {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.modelForm fieldset > button {
+  justify-self: start;
+}
+@media (max-width: 1150px) {
+  .modelRow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .modelOps {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 640px) {
+  .modelRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .modelHub .btn {
+    min-height: 44px;
+  }
+}
+
+dialog:has(.modelForm) {
+  width: min(530px, 100% - 24px);
+  max-height: 94dvh;
+}
+.modelForm label :is(input, select) {
+  margin-top: 0;
+}
+.modelForm fieldset {
+  gap: 10px;
+}
+.modelForm label:not(:has([type="checkbox"])) {
+  gap: 4px;
+}
+.modelForm fieldset > .row {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  padding-block: 8px;
+  margin-top: 0;
+}
+.modelForm fieldset > small {
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  dialog:has(.modelForm) .dialogContent {
+    padding: 16px;
+  }
+  .modelForm fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

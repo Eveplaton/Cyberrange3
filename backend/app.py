@@ -23,7 +23,9 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None,
 )
-from . import management, resources, live, teaching, coach
+from . import management, resources, live, teaching, coach, wagner, models
+app.include_router(models.router, prefix="/api/admin/models")
+app.include_router(wagner.router, prefix="/api/wagner")
 app.include_router(coach.router, prefix="/api")
 
 app.include_router(teaching.router, prefix="/api/admin")

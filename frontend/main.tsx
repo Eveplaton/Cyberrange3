@@ -1,7 +1,9 @@
+import { Companion, PracticeScope, type Lesson } from "./Companion";
 import { MyLabs } from "./MyLabs";
 import { lazy, Suspense } from "react";
 import "./work33.css";
 import { QuickTools, ToolsLocked } from "./QuickTools";
+const Wagner = lazy(() => import("./Wagner"));
 const Toolbox = lazy(() => import("./Toolbox"));
 import { Practice, Lab } from "./Training";
 import { Rules } from "./Registrations";
@@ -13,7 +15,7 @@ import { Desk } from "./Portal";
 import { Growth } from "./Growth";
 import { Home } from "./Home";
 import { Brand } from "./components/navigation/Brand";
-import { LogOut, LogIn, Wrench } from "lucide-react";
+import { LogOut, LogIn, Wrench, Sparkles } from "lucide-react";
 
 import {
   House,
@@ -66,6 +68,7 @@ const actions: Record<string, string> = {
 };
 function currentPage() {
   const hash = location.hash;
+  if (/^#\/wagner(?:\/[a-f0-9]{32})?$/.test(hash)) return -7;
   if (hash === "#/growth") return -6;
   if (hash === "#/tools") return -5;
   if (/^#\/practice\/\d+$/.test(hash)) return -4;
@@ -81,6 +84,7 @@ function currentPage() {
   return id ? Number(id[1]) : 0;
 }
 function App() {
+  const [lesson, setLesson] = useState<Lesson>();
   const [profile, menu] = useState<false | HTMLButtonElement>(false),
     popup = useRef<HTMLDivElement>(null),
     [feed, received] = useState<{ user: string | null; labs?: List }>();
@@ -138,19 +142,21 @@ function App() {
     location.hash =
       id > 0
         ? "/events/" + id
-        : id === -6
-          ? "/growth"
-          : id === -5
-            ? "/tools"
-            : id === -4
-              ? "/practice"
-              : id === -3
-                ? "/mine"
-                : id === -2
-                  ? "/events"
-                  : id === -1
-                    ? "/users"
-                    : "/";
+        : id === -7
+          ? "/wagner"
+          : id === -6
+            ? "/growth"
+            : id === -5
+              ? "/tools"
+              : id === -4
+                ? "/practice"
+                : id === -3
+                  ? "/mine"
+                  : id === -2
+                    ? "/events"
+                    : id === -1
+                      ? "/users"
+                      : "/";
     setPage(id);
   }
   useEffect(() => {
@@ -420,6 +426,11 @@ function App() {
         g.done.includes(Number(target)) ||
         !["比赛中", "封榜中", "复现中"].includes(g.phase)));
   const desk = page === -1 && manage;
+  const matchLock = list.some(
+    (e) =>
+      e.registrationStatus === "已通过" &&
+      ["比赛中", "封榜中"].includes(e.phase),
+  );
   const navItems: [number, string][] = [
     [0, "首页"],
     [-4, "题库"],
@@ -488,93 +499,114 @@ function App() {
           </nav>
         </header>
       )}
-      <main className={desk ? "consolePage" : "frame"}>
-        {offline && <p>连接中断，显示上次同步的数据</p>}
-        {page === 0 ? (
-          <Home
-            key={s.user}
-            user={s.user}
-            go={go}
-            list={list}
-            labs={feed?.user === user ? feed.labs : undefined}
-          />
-        ) : page === -6 ? (
-          s.user ? (
-            <Growth
+      <PracticeScope.Provider value={setLesson}>
+        <main className={desk ? "consolePage" : "frame"}>
+          {offline && <p>连接中断，显示上次同步的数据</p>}
+          {page === 0 ? (
+            <Home
               key={s.user}
               user={s.user}
-              events={
-                list.filter((x) => x.registrationStatus === "已通过").length
-              }
+              go={go}
+              list={list}
+              labs={feed?.user === user ? feed.labs : undefined}
             />
-          ) : (
-            <div className="panel">
+          ) : page === -7 ? (
+            !s.user ? (
               <button className="btn primary" onClick={() => open("登录")}>
-                登录查看个人中心
+                登录使用 Wagner
               </button>
-            </div>
-          )
-        ) : page === -5 ? (
-          locked ? (
-            <div className="panel">当前参赛规则暂停提供内置工具箱。</div>
-          ) : (
-            <Suspense fallback="工具箱加载中…">
-              <Toolbox />
-            </Suspense>
-          )
-        ) : page === -4 ? (
-          <ToolsLocked.Provider value={locked}>
-            <Practice
-              inMatch={list.some(
-                (e) =>
-                  e.registrationStatus === "已通过" &&
-                  ["比赛中", "封榜中"].includes(e.phase),
-              )}
-              key={s.user}
-              user={s.user}
+            ) : matchLock ? (
+              <div className="panel">参赛期间暂停使用 Wagner 助教。</div>
+            ) : (
+              <Suspense fallback="正在连接 Wagner…">
+                <Wagner key={s.user} />
+              </Suspense>
+            )
+          ) : page === -6 ? (
+            s.user ? (
+              <Growth
+                key={s.user}
+                user={s.user}
+                events={
+                  list.filter((x) => x.registrationStatus === "已通过").length
+                }
+              />
+            ) : (
+              <div className="panel">
+                <button className="btn primary" onClick={() => open("登录")}>
+                  登录查看个人中心
+                </button>
+              </div>
+            )
+          ) : page === -5 ? (
+            locked ? (
+              <div className="panel">当前参赛规则暂停提供内置工具箱。</div>
+            ) : (
+              <Suspense fallback="工具箱加载中…">
+                <Toolbox />
+              </Suspense>
+            )
+          ) : page === -4 ? (
+            <ToolsLocked.Provider value={locked}>
+              <Practice
+                inMatch={list.some(
+                  (e) =>
+                    e.registrationStatus === "已通过" &&
+                    ["比赛中", "封榜中"].includes(e.phase),
+                )}
+                key={s.user}
+                user={s.user}
+                open={open}
+              />
+            </ToolsLocked.Provider>
+          ) : page === -1 && manage ? (
+            <Desk
+              s={s}
+              list={list}
+              go={go}
               open={open}
-            />
-          </ToolsLocked.Provider>
-        ) : page === -1 && manage ? (
-          <Desk
-            s={s}
-            list={list}
-            go={go}
-            open={open}
-            actions={
-              <>
-                <ThemeToggle />
-                {account}
-              </>
-            }
-            refresh={refresh}
-          />
-        ) : page > 0 ? (
-          g?.id === page ? (
-            <Arena
-              key={page + ":" + s.user + ":" + g.judge}
-              user={s.user}
-              bank={!!s.rights[3]}
+              actions={
+                <>
+                  <ThemeToggle />
+                  {account}
+                </>
+              }
               refresh={refresh}
-              connected={connected}
-              g={g}
-              open={open}
-              back={() => go(-2)}
             />
+          ) : page > 0 ? (
+            g?.id === page ? (
+              <Arena
+                key={page + ":" + s.user + ":" + g.judge}
+                user={s.user}
+                bank={!!s.rights[3]}
+                refresh={refresh}
+                connected={connected}
+                g={g}
+                open={open}
+                back={() => go(-2)}
+              />
+            ) : (
+              "正在加载赛事…"
+            )
           ) : (
-            "正在加载赛事…"
-          )
-        ) : (
-          <Lobby
-            key={page}
-            mine={page === -3}
-            list={page === -3 ? list.filter((x) => x.team) : list}
-            enter={go}
-            canCreate={s.rights[2]}
-            open={open}
-          />
-        )}
-      </main>
+            <Lobby
+              key={page}
+              mine={page === -3}
+              list={page === -3 ? list.filter((x) => x.team) : list}
+              enter={go}
+              canCreate={s.rights[2]}
+              open={open}
+            />
+          )}
+        </main>
+      </PracticeScope.Provider>
+      {s.user && !desk && !matchLock && page <= 0 && page !== -7 && (
+        <Companion
+          key={s.user + ":" + page + ":" + lesson?.item + ":" + lesson?.version}
+          hidden={!!modal || !!profile}
+          lesson={page === -4 ? lesson : undefined}
+        />
+      )}
       {!desk && (
         <>
           <footer className="frame between">
@@ -655,6 +687,12 @@ function App() {
               </small>
             </div>
           </div>
+          {s.user && !matchLock && (
+            <button onClick={() => visit(-7)}>
+              <Sparkles />
+              Wagner 助教
+            </button>
+          )}
           {s.user && (
             <button onClick={() => visit(-6)}>
               <CircleUserRound />

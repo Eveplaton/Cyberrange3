@@ -73,11 +73,7 @@ def coach(item: int, data: dict, r: Request, response: Response):
         require(user)
         version, q = release(c, item)
         check(version == data.get("version"), "题目已更新，请刷新")
-        require(not c.execute("""select 1 from members m join events e on m.event=e.id
-                  join entries a on a.event=m.event and a.name=m.name
-                  where m.login=? and a.status='已通过' and e.phase in ('比赛中','封榜中')
-                  and not exists(select 1 from trash where kind='event' and ref=e.id)""",
-                  (user,)).fetchone())
+        allow_coaching(c, user)
         tries, solved = c.execute("""select count(*),max(correct) from trials
             where login=? and item=? and version=?""", (user, item, version)).fetchone()
         r.state.audit_target = f"P{item} · 提示 {step}"
@@ -101,3 +97,11 @@ def coach(item: int, data: dict, r: Request, response: Response):
     finally:
         slot.release()
     return result
+
+
+def allow_coaching(c, user):
+    require(not c.execute("""select 1 from members m join events e on m.event=e.id
+                  join entries a on a.event=m.event and a.name=m.name
+                  where m.login=? and a.status='已通过' and e.phase in ('比赛中','封榜中')
+                  and not exists(select 1 from trash where kind='event' and ref=e.id)""",
+                  (user,)).fetchone())

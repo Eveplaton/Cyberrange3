@@ -1,0 +1,142 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    15px system-ui,
+    sans-serif;
+}
+main {
+  --fg: #f5f8ff;
+  --tint: #80f2da;
+  --line: #bcdfff32;
+  --muted: #a8b5ca;
+  color: var(--fg);
+  background:
+    radial-gradient(ellipse at 28% 50%, #112d3b, transparent 49%),
+    radial-gradient(ellipse at 55% 90%, #161738, transparent 55%), #070c16;
+  min-height: 100dvh;
+  padding: 0 6vw;
+  display: grid;
+  align-content: center;
+}
+main.light {
+  --fg: #131f35;
+  --tint: #006d62;
+  --line: #26498637;
+  --muted: #446071;
+  background:
+    radial-gradient(ellipse at 33% 45%, #d5f9ef, transparent 60%),
+    linear-gradient(130deg, #fbfffd, #e8e7fa);
+}
+header {
+  position: absolute;
+  top: 24px;
+  left: 6vw;
+  right: 6vw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header b,
+small {
+  font: 600 12px monospace;
+  letter-spacing: 2px;
+}
+i,
+small {
+  color: var(--tint);
+}
+i {
+  margin: 0 10px;
+}
+section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7vw;
+  padding: 82px 0 38px;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  padding: 10px 14px;
+}
+.art {
+  width: min(46vw, 70vh, 620px);
+  aspect-ratio: 1;
+  border: none;
+  padding: 0;
+  border-radius: 100%;
+}
+.panel {
+  width: min(34vw, 350px);
+}
+h1 {
+  font-size: clamp(44px, 6vw, 78px);
+  letter-spacing: -0.06em;
+  line-height: 1.1;
+  margin: 12px 0;
+}
+p {
+  color: var(--muted);
+  line-height: 1.75;
+  min-height: 54px;
+}
+.options {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 16px 0 10px;
+}
+.options button {
+  padding: 10px 2px;
+}
+button:not(.art):hover,
+button[aria-pressed="true"] {
+  border-color: var(--tint);
+  color: var(--tint);
+}
+button.voice {
+  width: 100%;
+  background: var(--tint);
+  color: #0a282c;
+  font-weight: 600;
+}
+button.voice:hover {
+  color: #0a282c;
+  opacity: 0.87;
+}
+.light button.voice {
+  color: white;
+}
+@media (max-width: 720px) {
+  section {
+    flex-direction: column;
+    gap: 16px;
+  }
+  .panel {
+    width: min(100%, 350px);
+  }
+  .art {
+    width: min(85vw, 43vh);
+  }
+  header b,
+  small {
+    font-size: 10px;
+  }
+  header {
+    top: 16px;
+  }
+  p {
+    margin: 8px 0;
+  }
+  h1 {
+    margin: 6px 0;
+  }
+}

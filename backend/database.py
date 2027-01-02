@@ -50,6 +50,18 @@ with db() as c:
     c.executescript("""
 
     begin immediate;
+    create table if not exists ai_models(
+        id integer primary key autoincrement, name text unique not null,
+        kind text not null, model text not null, base text not null,
+        secret text not null, revision text unique not null,
+        tested int, healthy int, latency int);
+    create table if not exists ai_default(
+        id integer primary key check(id=1), selected integer not null);
+    create table if not exists wagner_chats(
+        id text primary key, owner text not null, item integer, version integer,
+        updated integer not null, messages text not null);
+    create index if not exists wagner_owner on wagner_chats(owner,updated);
+    create table if not exists wagner_usage(day int, owner text, calls int, primary key(day,owner));
     create table if not exists event_stops(event integer primary key, kind text, at integer, reason text);
     create table if not exists lab_policy(id integer primary key check(id=1), reserve integer not null);
     create table if not exists trash(id integer primary key autoincrement,kind text,ref integer,title text,previous text,actor text,at int default(unixepoch()),unique(kind,ref));

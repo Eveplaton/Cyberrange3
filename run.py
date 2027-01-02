@@ -9,6 +9,7 @@ if __name__ == "__main__":
         with path.open("a") as f:
             f.write("\nADMIN_PASSWORD=" + secrets.token_urlsafe(18) + "\n")
     for line in path.read_text().splitlines():
-        if line.startswith("ADMIN_PASSWORD="):
-            os.environ.setdefault("ADMIN_PASSWORD", line.split("=", 1)[1].strip())
+        key, sep, value = line.partition("=")
+        if sep and key in {"ADMIN_PASSWORD", "DEEPSEEK_API_KEY", "WAGNER_DAILY", "WAGNER_TOTAL", "WAGNER_MASTER_KEY", "WAGNER_LOCAL_BASES"}:
+            os.environ.setdefault(key, value.strip())
     uvicorn.run("backend.app:app", host="127.0.0.1", port=8000, proxy_headers=False)

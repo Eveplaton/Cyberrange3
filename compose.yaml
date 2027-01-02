@@ -5,6 +5,11 @@ services:
       target: api
     environment:
       LAB_LIMIT: ${LAB_LIMIT:-8}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      WAGNER_LOCAL_BASES: ${WAGNER_LOCAL_BASES:-}
+      WAGNER_MASTER_KEY: ${WAGNER_MASTER_KEY:-}
+      WAGNER_DAILY: ${WAGNER_DAILY:-20}
+      WAGNER_TOTAL: ${WAGNER_TOTAL:-200}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
     volumes:
       - game:/data

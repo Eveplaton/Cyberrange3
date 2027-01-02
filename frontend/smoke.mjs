@@ -16,6 +16,7 @@ const proc = spawn(
       ...process.env,
       LAB_LIMIT: "4",
       CR_COACH_MODEL: "",
+      DEEPSEEK_API_KEY: "",
       CR_HTTPS: "0",
       CR_CAPTCHA: "0",
       DB: join(folder, "test.db"),
@@ -158,6 +159,31 @@ try {
       fullPage: true,
     });
   }
+  await click("AI 模型");
+  await click("添加模型");
+  const dialog = page.getByRole("dialog", { name: "添加模型" });
+  await dialog.getByLabel("显示名称").fill("校内 Qwen");
+  await dialog.getByLabel("模型 ID").fill("qwen2.5-coder:7b");
+  if (process.env.V51_PREVIEW)
+    await page.screenshot({ path: process.env.V51_PREVIEW + "/add-model.png" });
+  await page.setViewportSize({ width: 360, height: 800 });
+  if (await dialog.evaluate((node) => node.scrollWidth > node.clientWidth + 1))
+    throw Error("model form overflow");
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await click("保存模型");
+  await page.getByText("校内 Qwen", { exact: true }).waitFor();
+  if (await page.getByRole("button", { name: "设为默认" }).isEnabled())
+    throw Error("untested model selected");
+  await click("编辑");
+  await page.getByRole("dialog").getByLabel("显示名称").fill("校内 Qwen 7B");
+  await click("保存模型");
+  await page.getByText("校内 Qwen 7B", { exact: true }).waitFor();
+  if (process.env.V51_PREVIEW)
+    await page.screenshot({ path: process.env.V51_PREVIEW + "/models.png" });
+  page.once("dialog", (d) => d.accept());
+  await click("删除 校内 Qwen 7B");
+  await page.getByText("已删除模型", { exact: true }).waitFor();
+  console.log("AI model add/edit/delete PASS");
   await click("资源概览");
   const policy = page.locator('select[name="reserve"]');
   if ((await policy.inputValue()) !== "2")
@@ -440,6 +466,136 @@ try {
   }
   await act("题库");
   await player.locator(".problemTitle").filter({ hasText: "记录归类" }).click();
+  await act("打开 Wagner 助手");
+  await player
+    .locator(".wgSide")
+    .getByText(/服务器尚未启用/)
+    .waitFor();
+  await act("播放问候");
+  await player.locator('.wgOrb[data-phase="talk"]').waitFor();
+  await player.waitForFunction(
+    () => document.querySelector(".wgMascot canvas").width > 60,
+  );
+  await act("停止朗读");
+  await act("梳理思路");
+  await player
+    .locator(".wgSide")
+    .getByText(/离线提示 · 把已知/)
+    .waitFor();
+  await act("关闭助教");
+
+  await player.route("**/api/wagner/history", (route) =>
+    route.fulfill({ json: { enabled: true, left: 20, chats: [] } }),
+  );
+  await player.route("**/api/wagner/chat", (route) =>
+    route.fulfill({
+      contentType: "application/x-ndjson",
+      body: [
+        { left: 19 },
+        { delta: "**学习建议**\n\n" },
+        { delta: "先区分状态和数量，再用 $a+b$ 检查你的分类。" },
+        { done: "f".repeat(32) },
+      ]
+        .map((x) => JSON.stringify(x) + "\n")
+        .join(""),
+    }),
+  );
+  await act("打开 Wagner 助手");
+  await player.locator(".wgSide textarea").waitFor();
+  const shot = async (name) => {
+    await player.waitForTimeout(230);
+    if (
+      await player.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      )
+    )
+      throw Error("Wagner overflow " + name);
+    if (process.env.V51_PREVIEW)
+      await player.screenshot({
+        path: process.env.V51_PREVIEW + "/" + name + ".png",
+      });
+  };
+  await player.setViewportSize({ width: 1366, height: 768 });
+  const practiceURL = await player
+    .locator(".wgSide .wgHead a")
+    .evaluate((a) => a.href);
+  await shot("Wagner-side");
+  await player.locator(".wgSide textarea").fill("保留草稿");
+  await act("收起 Wagner 助手");
+  await player.mouse.move(500, 250);
+  await player.locator(".wgMascot canvas").waitFor();
+  await shot("Wagner-orb");
+  if (process.env.WAGNER_IDLE_TEST) {
+    await player
+      .locator('.wgMascot [data-phase="sleep"]')
+      .waitFor({ timeout: 52000 });
+    await player.mouse.move(350, 300);
+    await player.locator('.wgMascot [data-phase="idle"]').waitFor();
+    console.log("Idle and wake PASS");
+  }
+  const star = player.locator(".wgMascot");
+  const point = await star.boundingBox();
+  await player.mouse.move(point.x + 25, point.y + 25);
+  await player.mouse.down();
+  await player.mouse.move(72, 660, { steps: 10 });
+  await player.mouse.up();
+  if (
+    (await star.boundingBox()).x > 100 ||
+    (await player.locator(".wgSide").isVisible())
+  )
+    throw Error("star drag");
+  await act("打开 Wagner 助手");
+  if ((await player.locator(".wgSide textarea").inputValue()) !== "保留草稿")
+    throw Error("draft lost");
+  await player.setViewportSize({ width: 360, height: 800 });
+  await act("收起 Wagner 助手");
+  await player.mouse.move(190, 140);
+  await shot("Wagner-orb-mobile");
+  const rect = await player.getByLabel("练习答案").boundingBox();
+  const mascot = await star.boundingBox();
+  if (mascot.y + mascot.height > rect.y && mascot.y < rect.y + rect.height)
+    throw Error("Wagner overlaps input");
+  await act("打开 Wagner 助手");
+  await player.setViewportSize({ width: 1366, height: 768 });
+  await act("展开工作区");
+  await player.locator(".wgPage textarea").waitFor();
+  await shot("Wagner");
+  await player.evaluate(
+    () => (document.documentElement.dataset.theme = "dark"),
+  );
+  await shot("Wagner-dark");
+  await player.evaluate(
+    () => (document.documentElement.dataset.theme = "light"),
+  );
+  await player.route(
+    "**/api/wagner/chat",
+    async (route) => {
+      await new Promise((res) => setTimeout(res, 500));
+      await route.fulfill({ status: 503 }).catch(() => {});
+    },
+    { times: 1 },
+  );
+  await act("学习计划");
+  await player.locator(".wgPage input").check();
+  await act("发送问题");
+  await act("停止生成");
+  await player.getByText("已停止生成").waitFor();
+  await player.locator(".wgPage input").uncheck();
+  await act("概念讲解");
+  if (await player.getByRole("button", { name: "发送问题" }).isEnabled())
+    throw Error("Consent");
+  await player.locator(".wgPage input").check();
+  await act("发送问题");
+  await player.locator(".wgMsg math").first().waitFor({ state: "attached" });
+  await player.setViewportSize({ width: 360, height: 800 });
+  await shot("Wagner-mobile");
+  await act("历史对话");
+  await player.locator(".wgHistory").waitFor();
+  await player.setViewportSize({ width: 1280, height: 720 });
+  await player.unroute("**/api/wagner/history");
+  await player.unroute("**/api/wagner/chat");
+  await player.goto(practiceURL);
+  console.log("Wagner offline, consent, mock stream and mobile PASS");
   await act("1 · 读懂题意");
   await act("本地 AI 讲解");
   await player.getByText(/未配置本地模型/).waitFor();

@@ -5,6 +5,8 @@ import { Brand } from "./components/navigation/Brand";
 import { Modal, Pager, Pick, Find } from "./components/ui";
 import { PanelLeft, ChevronDown, ChevronRight, RotateCw } from "lucide-react";
 import type { ReactNode } from "react";
+import { Models } from "./Models";
+import { BrainCircuit } from "lucide-react";
 import { Security } from "./Security";
 import { Audit } from "./Audit";
 import { ScrollText } from "lucide-react";
@@ -94,6 +96,7 @@ export function Desk({
       "系统管理",
       [
         ["账号与权限", r[0] || r[1], UsersRound],
+        ["AI 模型", s.user === "admin", BrainCircuit],
         ["安全中心", s.user === "admin", Shield],
         ["审计日志", r[4], ScrollText],
         ["回收站", r[11], Trash2],
@@ -200,7 +203,9 @@ export function Desk({
               </button>
             )}
           </div>
-          {page === "教学分析" && r[14] ? (
+          {page === "AI 模型" && s.user === "admin" ? (
+            <Models />
+          ) : page === "教学分析" && r[14] ? (
             <Teaching
               events={managed.filter((e) =>
                 ["已结束", "复现中"].includes(e.phase),

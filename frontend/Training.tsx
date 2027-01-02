@@ -1,3 +1,4 @@
+import {reactTo} from "./Orb";
 import { QuickTools } from "./QuickTools";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -402,6 +403,7 @@ function DetailView({
         version: d.version,
         value: input.current.value,
       });
+      reactTo(pass ? "cheer" : "think");
       tell(pass ? "回答正确，已记录练习进度" : "回答有误，请再试一次");
       input.current.value = "";
       reload();

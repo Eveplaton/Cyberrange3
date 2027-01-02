@@ -1,0 +1,415 @@
+.wg {
+  display: flex;
+  isolation: isolate;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  min-width: 0;
+  line-height: 1.6;
+}
+.wgPage {
+  height: calc(100dvh - var(--nav) - 88px);
+  min-height: 480px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  position: relative;
+  overflow: hidden;
+}
+.wgSide {
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.wgSide .wgIntro {
+  padding: 6px 0 10px;
+}
+.wgSide .wgIntro > svg {
+  height: 40px;
+}
+.wgSide .wgIntro h2 {
+  font-size: 20px;
+  margin: 4px 0;
+}
+.wgSide .wgIntro p {
+  margin: 2px 0 12px;
+  font-size: 13px;
+}
+.wgSide .wgIntro button {
+  padding: 8px;
+  gap: 7px;
+  font-size: 13px;
+}
+.wgSide .wgStream,
+.wgSide .wgFoot {
+  padding: 10px 14px;
+}
+.wgSide .wgInput textarea {
+  height: 44px;
+  min-height: 40px;
+}
+.wg :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.wg button:hover,
+.wg button[aria-pressed="true"],
+.wg .chosen {
+  background: var(--violet);
+  color: var(--purple);
+}
+.wg button:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+.wg :is(button, textarea):focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 1px;
+}
+.wg small,
+.wg label {
+  color: var(--muted);
+  font-size: 12px;
+}
+.wgHistory {
+  padding: 18px 12px;
+  width: 236px;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+.wgHistory > button {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  height: 38px;
+}
+.wgHistory strong {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 24px 8px 10px;
+}
+.wgHistory > div {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  margin-bottom: 4px;
+}
+.wgHistory > div button:first-child {
+  flex: 1;
+  min-width: 0;
+  justify-content: start;
+}
+.wgHistory span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wgHistory svg {
+  flex-shrink: 0;
+}
+.wgBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 74% 48% at 54% 0, var(--sky-purple), transparent),
+    radial-gradient(ellipse 60% 50% at 0 10%, var(--sky-blue), transparent);
+}
+.wgHead,
+.wgInput > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wgHead {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--purple);
+}
+.wgHead b {
+  font:
+    600 19px "Space Grotesk Variable",
+    sans-serif;
+  letter-spacing: -0.6px;
+}
+.wgHead small,
+.wgInput small {
+  margin-left: auto;
+}
+.wgHead .wgMenu,
+.wgSide .wgHistory {
+  display: none;
+}
+.wgSide .wgHead > svg {
+  display: none;
+}
+.wgSide .wgHead b {
+  font-size: 16px;
+}
+.wgSide .wgHead button {
+  padding: 0 6px;
+}
+.wgSide .wgHead small {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wgSide .wgHead {
+  white-space: nowrap;
+  padding-inline: 8px;
+  gap: 3px;
+}
+.wgSide .wgMenu {
+  display: flex;
+}
+.wgSide .wgShow .wgHistory,
+.wgSide.wgShow .wgHistory {
+  display: block;
+  position: absolute;
+  inset: 56px auto 0 0;
+  z-index: 3;
+  box-shadow: 8px 8px 24px #18104012;
+}
+.wgStream {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px;
+  scrollbar-width: thin;
+}
+.wgStream > * {
+  max-width: 680px;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.wgIntro {
+  text-align: center;
+  padding: clamp(8px, 4vh, 48px) 0 20px;
+}
+.wgIntro h2 {
+  font-size: 26px;
+  margin: 8px 0;
+  letter-spacing: -0.6px;
+}
+.wgIntro p {
+  color: var(--muted);
+  margin: 4px 0 20px;
+  font-size: 14px;
+}
+.wgIntro > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  max-width: 470px;
+  margin: auto;
+}
+.wgIntro button {
+  border: 1px solid var(--line);
+  padding: 14px;
+  background: var(--surface);
+  font-size: 14px;
+  justify-content: start;
+  gap: 12px;
+}
+.wgIntro button svg {
+  color: var(--blue);
+}
+.wgIntro button:nth-child(2) svg {
+  color: var(--purple);
+}
+.wgIntro button:nth-child(3) svg {
+  color: var(--warn);
+}
+.wgIntro button:nth-child(4) svg {
+  color: var(--ink);
+}
+.wgMsg {
+  margin-block: 14px;
+  font-size: 15px;
+  line-height: 1.8;
+  overflow-x: auto;
+}
+.wgMsg.user {
+  text-align: right;
+}
+.wgMsg.user span {
+  display: inline-block;
+  white-space: pre-wrap;
+  text-align: left;
+  max-width: 90%;
+  padding: 8px 14px;
+  background: var(--violet);
+  border-radius: 14px 14px 2px 14px;
+}
+.wgMsg b {
+  color: var(--purple);
+}
+.wgMsg p {
+  margin: 6px 0;
+}
+.wgMsg :is(h1, h2, h3) {
+  font-size: 17px;
+}
+.wgMsg :is(pre, table) {
+  background: var(--sub);
+  font-size: 13px;
+  overflow: auto;
+  max-width: 100%;
+  padding: 8px;
+}
+.wgMsg :is(td, th) {
+  padding: 6px;
+  border: 1px solid var(--line);
+}
+.wg [role="status"] {
+  color: var(--purple);
+}
+.wgFoot {
+  width: min(100%, 730px);
+  margin: auto;
+  padding: 8px 20px 16px;
+  text-align: center;
+}
+.wgFoot label {
+  display: flex;
+  align-items: flex-start;
+  text-align: left;
+  cursor: pointer;
+}
+.wgFoot input {
+  flex: none;
+  align-self: flex-start;
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
+  margin: 2px 6px 0 0;
+  accent-color: #6743c0;
+}
+.wgInput {
+  border: 1px solid var(--outline);
+  border-radius: 16px;
+  padding: 10px;
+  margin: 8px 0;
+  background: var(--surface);
+}
+.wgInput:focus-within {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px var(--sky-purple);
+}
+.wgInput textarea {
+  display: block;
+  width: 100%;
+  resize: none;
+  min-height: 48px;
+  height: 56px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 4px;
+  color: var(--text);
+  font: inherit;
+}
+.wgInput textarea:focus-visible {
+  outline: 0;
+}
+.wgInput .wgSend {
+  background: linear-gradient(125deg, #3159ce, #803aad);
+  color: white;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+@media (max-width: 850px) {
+  .wgPage {
+    height: calc(100dvh - 168px);
+    min-height: 410px;
+  }
+  .wgPage .wgMenu {
+    display: flex;
+  }
+  .wgPage .wgHistory {
+    display: none;
+  }
+  .wgPage.wgShow .wgHistory {
+    display: block;
+    position: absolute;
+    inset: 56px auto 0 0;
+    z-index: 3;
+  }
+  .wgHead {
+    padding-inline: 6px;
+    gap: 3px;
+  }
+  .wgHead b {
+    font-size: 16px;
+  }
+  .wgHead > svg {
+    display: none;
+  }
+  .wgFoot,
+  .wgStream {
+    padding: 10px;
+  }
+  .wgSide {
+    width: 100%;
+  }
+  .wgIntro h2 {
+    font-size: 20px;
+  }
+  .wgIntro button {
+    padding: 10px;
+    gap: 5px;
+  }
+  .wg button {
+    min-height: 42px;
+  }
+  .wgSide .wgHead small {
+    font-size: 10px;
+  }
+}
+
+.wg .wpVoice {
+  color: var(--purple);
+  background: var(--violet);
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0 6px;
+  margin-inline: 4px;
+}
+.wgHead button.wpVoice {
+  font-size: 17px;
+  margin: 0;
+}
+.wgSide .wgHead a {
+  padding: 0 2px;
+}
+.wpDesk {
+  height: 112px;
+  width: 112px;
+  margin: auto;
+}
+
+.wgFoot label {
+  overflow-wrap: anywhere;
+}
+.wgHead small {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

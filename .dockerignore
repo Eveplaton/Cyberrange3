@@ -10,3 +10,5 @@
 game.db
 storage
 **/storage/
+**/*.key
+*.key

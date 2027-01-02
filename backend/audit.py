@@ -35,6 +35,8 @@ EVENT = {
     "delete-question",
 }
 ROUTES = {
+    "/api/wagner/chat": "wagner-chat",
+    "/api/wagner/delete": "wagner-delete",
     "/api/practice/{item}/coach": "practice-coach",
     "/api/practice/{item}/publish": "release",
     "/api/practice/{item}/submit": "practice",
@@ -70,6 +72,8 @@ def record(c, r, status):
         path = prefix + path
     params = r.path_params
     op = ROUTES.get(path, "request")
+    if r.scope["path"].startswith("/api/admin/models"):
+        op = "ai-model"
     if path in ("/api/access/{op}", "/api/events/{eid}/{op}"):
         allowed = ACCESS if path.startswith("/api/access/") else EVENT
         if params.get("op") in allowed:

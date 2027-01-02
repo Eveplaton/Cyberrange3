@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useContext, useState } from "react";
 import { Sparkles, ArrowRight, Server } from "lucide-react";
 import { api } from "./api";
 import "./design/coach.css";
 
+import { PracticeScope } from "./Companion";
 type Tip = {
   hint: string;
   advice: string | null;
@@ -10,6 +11,11 @@ type Tip = {
   stage: string;
 };
 export function Coach({ id, version }: { id: number; version: number }) {
+  const setLesson = useContext(PracticeScope);
+  useEffect(() => {
+    setLesson({ item: id, version });
+    return () => setLesson(undefined);
+  }, [id, version, setLesson]);
   const [tip, show] = useState<Tip>(),
     [step, choose] = useState(0),
     [busy, lock] = useState(false),
@@ -39,7 +45,7 @@ export function Coach({ id, version }: { id: number; version: number }) {
     <div className="coach50">
       <h3>
         <Sparkles size={18} />
-        练习助教
+        分步提示
       </h3>
       <p>先试着自己解题，再选择需要的提示。</p>
       <div className="coachSteps">

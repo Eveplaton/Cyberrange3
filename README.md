@@ -2,7 +2,7 @@
 
 <img src="frontend/public/mark.svg" width="56" alt="Cyberrange">
 
-# Cyberrange V5.0
+# Cyberrange V5.1 · Wagner
 
 **面向高校 CTF 竞赛与日常实训的网络安全靶场**
 
@@ -33,6 +33,50 @@ Cyberrange 将日常训练和正式比赛放在同一套平台中。选手可以
 | [![选手题库](docs/screenshots/practice.png)](docs/screenshots/practice.png) | [![比赛大厅](docs/screenshots/lobby.png)](docs/screenshots/lobby.png) |
 | **比赛现场 · 分组题卡、积分和排名** | **管理工作台 · 赛事、题库与 Docker 资源** |
 | [![比赛现场](docs/screenshots/arena.png)](docs/screenshots/arena.png) | [![管理工作台](docs/screenshots/admin.png)](docs/screenshots/admin.png) |
+
+## V5.1 Wagner 学习助教
+
+登录后点击屏幕下方的几何球唤醒 Wagner。球体平时半隐藏在屏幕边缘，悬停或键盘聚焦可完整显示，手机轻点直接打开。拖动松手后自动吸附至最近的左右边缘，方向键也可调整位置，本机记住停靠位置。再次点击球体可收起对话并保留草稿。进入已发布练习时会自动切换题目上下文。通过对话框的展开按钮或头像菜单进入完整工作区。已保存的对话可从两处继续。进入比赛中或封榜中的已审核选手不能使用助教或读取历史。
+
+### Wagner 动态几何球
+
+球面线条和光点由 Canvas 实时绘制，随鼠标、交互和语音变化。系统设置减少动态效果时停止旋转、跟随和声音脉动。点对话框的音符播放中文问候，已完成的回答可使用设备本地普通话语音朗读。进入 frontend 目录安装依赖后，执行 `node preview/pack-wagner.mjs` 可生成单文件离线预览 `preview/dist/Wagner.html`。
+
+### 管理 Wagner 模型
+
+使用内置 admin 进入「管理工作台 → 系统管理 → AI 模型」。点击「添加模型」，填写选手可见的名称、接入方式和服务端提供的模型 ID。保存后点击「测试连接」，通过后「设为默认」。测试会向模型发送一条固定短消息，云端可能计费。一次仅启用一个对话模型。保存、编辑、测试、切换、删除和读取本地列表均留痕。选手确认后才会将对话发送至新服务。
+
+| 接入方式 | 填写方法 |
+|---|---|
+| Ollama | 先启动已安装的服务。默认选择 http://127.0.0.1:11434，点击「读取模型列表」或填写已安装模型 ID。使用原生 /api/chat 流式协议。 |
+| 本地 · OpenAI 兼容 | 选择已批准的服务基础地址，默认有 1234、8001、8080 端口的 /v1 服务。可填写 API Key。发现接口需要认证时请手填模型 ID。 |
+| DeepSeek | 基础地址固定，默认 deepseek-flash，填入 API Key。 |
+| 云端 · OpenAI 兼容 | 输入供应商给出的 HTTPS 基础地址、模型 ID 和 API Key，使用标准 443 端口并支持流式 Chat Completions。系统追加 /chat/completions。 |
+
+- 「本地」指运行 FastAPI 的机器或容器。内网或 Docker 服务需在后端设置 WAGNER_LOCAL_BASES，例如 `WAGNER_LOCAL_BASES=http://ollama:11434,http://llm:8000/v1`，用逗号分隔并重启后端。只授权可信的模型服务，确保后端能访问它。无需开放公网端口。后台不负责安装或下载模型。
+- 「切换至离线」会停止发起新的模型对话，保留配置。修改使用中的配置前请先切换到其他模型或离线。更换服务地址需重新输入密钥。既有 DEEPSEEK_API_KEY 在列表中作为只读配置保留。模型管理适用于 Wagner 对话，原有本地分步提示按下文单独配置。
+- 后台密钥用 Fernet 加密入库。建议在首次保存密钥前通过服务器机密配置提供 WAGNER_MASTER_KEY，使用 `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` 在受信环境生成并单独保管。否则服务首次保存密钥时在数据库旁创建 game.wagner.key。备份和迁移时需保留原密钥，避免与数据库一同对外分发。不要将密钥提交到仓库或粘贴到聊天中。
+- 使用 `python -m backend.test_models` 运行隔离的模型注册与切换测试。
+
+### 可选的环境变量配置
+
+使用 [DeepSeek 开放平台](https://platform.deepseek.com/) 的 API Key。使用云端模型会产生供应商费用。不要把密钥发给他人、写到前端或提交到 Git。
+
+本地开发时，先按下文安装依赖，在 PowerShell 7 中从项目根目录启动后端。密钥通过隐藏输入读取，仅在当前终端生效。
+
+```powershell
+$env:DEEPSEEK_API_KEY = Read-Host 'DeepSeek API Key' -MaskInput
+try { python run.py } finally { Remove-Item Env:DEEPSEEK_API_KEY -ErrorAction SilentlyContinue }
+```
+
+也可以将 DEEPSEEK_API_KEY 写入根目录已忽略的 .env 文件，每行使用无引号的 KEY=value 格式，重启后端生效。已有系统环境变量优先。
+
+在另一个终端进入 frontend，执行 `npm.cmd ci` 和 `npm.cmd run dev`。如使用仓库 Compose，在根目录受保护的 .env 中增加 DEEPSEEK_API_KEY，仅 api 服务读入，保留已有密码和其他设置。重建前请先按下文备份。自定义部署需要单独将该变量传给 API 并更新前端和后端，反向代理应关闭 /api/wagner/chat 的响应缓冲，读取超时建议 120 秒。
+
+- 默认不向云端发送消息。没有启用对话模型时仅显示离线学习建议，原有分步提示和可选 Ollama 仍可用。开启后需勾选同意再发送。使用 DeepSeek 时调用 [DeepSeek 的流式对话接口](https://api-docs.deepseek.com/zh-cn/)，模型为 deepseek-flash，可选择快速回答或深度思考。仅显示最终回答，支持停止生成。
+- 请求包含用户输入、同一会话最近三轮、预设练习类型、难度、尝试阶段与预设提示。系统不自动发送题面、附件、账号、原始作答和标准答案。不要粘贴敏感数据。常见密钥和 Flag 格式会被拦截，无法识别所有敏感内容。用户文本与完成的回答保存在本站 SQLite，按账号隔离，每人最多 40 个会话，每会话 20 轮。删除记录仅针对在线数据库，已有备份和供应商处理的内容不在操作范围内。审计仅记录操作元数据。
+- WAGNER_DAILY 默认为每人每天 20 次，WAGNER_TOTAL 默认为全站每天 200 次，取两者剩余额度的较小值。均按 UTC 日刷新，设为 0 停用。每个 API 进程最多 3 路并发，发起请求即扣次数，失败或停止也会计入。次数上限不代表金额上限。建议同时在供应商侧控制预算。
+- 首次启用后用非参赛测试账号提问一个基础概念，检查流式回答、停止、历史恢复和删除。运行 `python -m backend.test_wagner` 可离线验证接口逻辑，不产生真实费用。
 
 ## V5.0 智能实训
 
@@ -320,7 +364,7 @@ npm run dev
 
 ~~~powershell
 $env:Path = "$PWD\.venv\Scripts;$env:Path"
-foreach ($suite in 'game','suite','audit','invites','security','management','rooms','training','v41','v50') {
+foreach ($suite in 'game','suite','audit','invites','security','management','rooms','training','v41','v50','wagner','models') {
     python -m "backend.test_$suite"
     if ($LASTEXITCODE) { throw "Failed: $suite" }
 }
